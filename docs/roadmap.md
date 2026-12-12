@@ -8,7 +8,7 @@ Provide an expressive, type-safe, and performant Go library inspired by C# LINQ 
 
 | Task | Title | Status |
 | --- | --- | --- |
-| 001 | Project foundation | Not started |
+| 001 | Project foundation | In progress |
 | 002 | Docker development environment | Planned |
 | 003 | CI/CD and quality gates | Planned |
 | 004 | Core query architecture | Planned |
@@ -56,4 +56,5 @@ Provide an expressive, type-safe, and performant Go library inspired by C# LINQ 
 - Optional Docker development with Docker Compose; no mandatory Docker, Guix, Mise, YSH, or Make.
 - Semantic versioning and accessible contributor experience.
 
-All roadmap features are proposals until implemented and validated. Minimum Go version and final query architecture remain undecided.
+All roadmap features are proposals until implemented and validated. The minimum
+Go version is 1.27.5; the final query architecture remains undecided.

@@ -8,7 +8,7 @@ Provide an expressive, type-safe, and performant Go library inspired by C# LINQ 
 
 | Task | Title | Status |
 | --- | --- | --- |
-| 001 | Project foundation | In progress |
+| 001 | Project foundation | Complete |
 | 002 | Docker development environment | Planned |
 | 003 | CI/CD and quality gates | Planned |
 | 004 | Core query architecture | Planned |

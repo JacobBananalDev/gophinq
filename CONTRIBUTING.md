@@ -64,5 +64,5 @@ For documentation-only changes, run any applicable documentation checks.
 ## Security
 
 Please do not disclose suspected vulnerabilities in public issues or pull
-requests. A private reporting process is planned and will be documented in the
-project's security policy.
+requests. See the [security policy](SECURITY.md) for reporting guidance and the
+status of the private reporting channel.

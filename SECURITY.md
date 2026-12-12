@@ -10,10 +10,9 @@ security fixes will be provided for the latest released version only.
 Please do not disclose suspected vulnerabilities in public issues, discussions,
 or pull requests.
 
-The project intends to use GitHub private vulnerability reporting. Once it is
-enabled, visit the [Security page](https://github.com/JacobBananalDev/gophinq/security)
-and select **Report a vulnerability** to contact the maintainers privately. If
-that option is unavailable, the private reporting channel is not yet ready.
+To contact the maintainers privately, visit the
+[Security page](https://github.com/JacobBananalDev/gophinq/security) and select
+**Report a vulnerability**.
 
 When reporting, please include:
 

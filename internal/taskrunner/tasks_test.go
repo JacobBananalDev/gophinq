@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -59,18 +58,6 @@ func TestDevelopmentTasks(t *testing.T) {
 	if err := runner.Run([]string{"build"}); err != nil {
 		t.Fatalf("build from nested directory: %v; stderr: %s", err, &stderr)
 	}
-	if err := runner.Run([]string{"vet"}); err != nil {
-		t.Fatalf("vet from nested directory: %v; stderr: %s", err, &stderr)
-	}
-	if err := runner.Run([]string{"verify"}); err != nil {
-		t.Fatalf("verify from nested directory: %v; stderr: %s", err, &stderr)
-	}
-	if !strings.Contains(stdout.String(), "all modules verified") {
-		t.Errorf("verify output = %q, want module verification", stdout.String())
-	}
-	stdout.Reset()
-	stderr.Reset()
-
 	err := runner.Run([]string{"build", "-not-a-real-flag"})
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || !strings.Contains(stderr.String(), "not-a-real-flag") {
@@ -79,46 +66,11 @@ func TestDevelopmentTasks(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 
-	err = runner.Run([]string{"vet", "-not-a-real-flag"})
-	if !errors.As(err, &exitErr) || !strings.Contains(stderr.String(), "not-a-real-flag") {
-		t.Fatalf("vet with invalid flag: error = %v; stderr: %s", err, &stderr)
-	}
-	if err := runner.Run([]string{"verify", "extra"}); !errors.Is(err, ErrUsage) {
-		t.Errorf("verify with arguments: error = %v, want usage error", err)
-	}
-	stdout.Reset()
-	stderr.Reset()
-
-	if err := runner.Run([]string{"test", "-run", "^TestValue$"}); err != nil {
+	if err := runner.Run([]string{"unit-test", "-run", "^TestValue$"}); err != nil {
 		t.Fatalf("test with forwarded arguments: %v; stdout: %s; stderr: %s", err, &stdout, &stderr)
 	}
 	if !strings.Contains(stdout.String(), "example.com/fixture") {
 		t.Errorf("test output = %q, want fixture package", stdout.String())
-	}
-	stdout.Reset()
-	stderr.Reset()
-
-	if err := runner.Run([]string{"coverage", "-run", "^TestValue$"}); err != nil {
-		t.Fatalf("coverage with forwarded arguments: %v; stdout: %s; stderr: %s", err, &stdout, &stderr)
-	}
-	covered := make(map[string]bool)
-	for line := range strings.SplitSeq(stdout.String(), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) >= 2 && fields[0] == "ok" && strings.Contains(line, "coverage:") {
-			covered[fields[1]] = true
-		}
-	}
-	for _, name := range []string{"example.com/fixture", "example.com/fixture/internal/tool"} {
-		if !covered[name] {
-			t.Errorf("coverage output does not identify %s: %q", name, stdout.String())
-		}
-	}
-	stdout.Reset()
-	stderr.Reset()
-
-	err = runner.Run([]string{"coverage"})
-	if !errors.As(err, &exitErr) || !strings.Contains(stdout.String(), "intentional failure") {
-		t.Errorf("coverage with failing test: error = %v; stdout = %q", err, stdout.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
@@ -143,21 +95,12 @@ func TestDevelopmentTasks(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 
-	err = runner.Run([]string{"test"})
+	err = runner.Run([]string{"unit-test"})
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() == 0 {
 		t.Fatalf("failing test error = %v, want subprocess failure", err)
 	}
 	if !strings.Contains(stdout.String(), "intentional failure") {
 		t.Errorf("failing test output = %q, want failure details", stdout.String())
-	}
-	stdout.Reset()
-	stderr.Reset()
-	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("invalid module file\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	err = runner.Run([]string{"verify"})
-	if !errors.As(err, &exitErr) || stderr.Len() == 0 {
-		t.Errorf("verify with invalid module: error = %v; stderr = %q", err, stderr.String())
 	}
 }
 
@@ -175,61 +118,42 @@ func TestDevelopmentTaskOutsideRepository(t *testing.T) {
 	}
 }
 
-func TestCheck(t *testing.T) {
-	tests := []struct {
-		name    string
-		failAt  string
-		wantRun []string
-	}{
-		{name: "success", wantRun: []string{"fmt-check", "build", "test", "vet", "verify"}},
-		{name: "format failure", failAt: "fmt-check", wantRun: []string{"fmt-check"}},
-		{name: "test failure", failAt: "test", wantRun: []string{"fmt-check", "build", "test"}},
-		{name: "verification failure", failAt: "verify", wantRun: []string{"fmt-check", "build", "test", "vet", "verify"}},
+func TestDevelopmentTaskHelp(t *testing.T) {
+	var out bytes.Buffer
+	runner := New(&out)
+	if err := RegisterDevelopmentTasks(runner, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runner := New(&bytes.Buffer{})
-			if err := RegisterDevelopmentTasks(runner, &bytes.Buffer{}); err != nil {
-				t.Fatal(err)
-			}
-			for _, name := range []string{"security", "gosec", "vuln"} {
-				if err := runner.Register(Task{
-					Name: name, Description: "Security task",
-					Run: func([]string) error { return nil },
-				}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			failure := errors.New("check failed")
-			var called []string
-			for name, task := range runner.tasks {
-				if name == "check" {
-					continue
-				}
-				task.Run = func([]string) error {
-					called = append(called, name)
-					if name == tt.failAt {
-						return failure
-					}
-					return nil
-				}
-				runner.tasks[name] = task
-			}
+	for name, task := range runner.tasks {
+		task.Run = func([]string) error {
+			t.Errorf("task %q ran while displaying help", name)
+			return nil
+		}
+		runner.tasks[name] = task
+	}
+	for name, task := range runner.tasks {
+		out.Reset()
+		if err := runner.Run([]string{name, "--help"}); err != nil {
+			t.Errorf("help for %q: %v", name, err)
+		}
+		if !strings.Contains(out.String(), task.Description) {
+			t.Errorf("help for %q missing description: %q", name, out.String())
+		}
+	}
+}
 
-			if err := runner.Run([]string{"check", "extra"}); !errors.Is(err, ErrUsage) {
-				t.Errorf("check with arguments: error = %v, want usage error", err)
-			}
-			if len(called) != 0 {
-				t.Fatalf("check with arguments ran tasks: %v", called)
-			}
-			err := runner.Run([]string{"check"})
-			if tt.failAt == "" && err != nil || tt.failAt != "" && !errors.Is(err, failure) {
-				t.Errorf("check error = %v, failure at %q", err, tt.failAt)
-			}
-			if !slices.Equal(called, tt.wantRun) {
-				t.Errorf("check ran %v, want %v", called, tt.wantRun)
-			}
-		})
+func TestRemovedTasks(t *testing.T) {
+	runner := New(&bytes.Buffer{})
+	if err := RegisterDevelopmentTasks(runner, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		"test", "coverage", "fmt-check", "vet", "verify", "check", "check-all",
+		"security", "gosec", "tools-install", "setup", "hooks-install", "hooks-uninstall",
+	} {
+		if err := runner.Run([]string{name}); !errors.Is(err, ErrUsage) {
+			t.Errorf("removed task %q: error = %v, want usage error", name, err)
+		}
 	}
 }
 
@@ -257,30 +181,6 @@ func TestFormattingTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := runner.Run([]string{"fmt-check"})
-	if err == nil || !strings.Contains(stdout.String(), "unformatted.go") {
-		t.Fatalf("fmt-check: error = %v; stdout = %q", err, stdout.String())
-	}
-	if err := runner.Run([]string{"fmt-check", "-w"}); !errors.Is(err, ErrUsage) {
-		t.Errorf("fmt-check with arguments: error = %v, want usage error", err)
-	}
-	afterCheck, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(afterCheck, original) {
-		t.Errorf("fmt-check changed the source: %q", afterCheck)
-	}
-
-	writeErr := errors.New("output failed")
-	runner.out = errorWriter{err: writeErr}
-	if err := runner.Run([]string{"fmt-check"}); !errors.Is(err, writeErr) {
-		t.Errorf("fmt-check with failing writer: error = %v, want %v", err, writeErr)
-	}
-	runner.out = &stdout
-	stdout.Reset()
-	stderr.Reset()
-
 	if err := runner.Run([]string{"fmt"}); err != nil {
 		t.Fatalf("fmt: %v; stderr: %s", err, &stderr)
 	}
@@ -291,18 +191,14 @@ func TestFormattingTasks(t *testing.T) {
 	if bytes.Equal(formatted, original) {
 		t.Error("fmt did not format the source")
 	}
-	if err := runner.Run([]string{"fmt-check"}); err != nil {
-		t.Fatalf("fmt-check after fmt: %v; stderr: %s", err, &stderr)
-	}
-
 	if err := os.WriteFile(path, []byte("package\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	stderr.Reset()
-	err = runner.Run([]string{"fmt-check"})
+	err = runner.Run([]string{"fmt"})
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || stderr.Len() == 0 {
-		t.Errorf("fmt-check with invalid source: error = %v; stderr = %q", err, stderr.String())
+		t.Errorf("fmt with invalid source: error = %v; stderr = %q", err, stderr.String())
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -137,10 +138,16 @@ func TestHelp(t *testing.T) {
 	if err := runner.Run(nil); err != nil {
 		t.Fatal(err)
 	}
-	want := "Usage: task <task> [args...]\n\nAvailable tasks:\n" +
-		"  alpha\tDescription for alpha\n" +
-		"  help\tShow available tasks\n" +
-		"  zebra\tDescription for zebra\n"
+	want := "  GOPHINQ / DEVELOPMENT TASKS\n\n" +
+		"  Usage:\n" +
+		"    ./run.ysh <task> [arguments]\n" +
+		"    ./run.sh <task> [arguments]\n" +
+		"    .\\run.ps1 <task> [arguments]\n" +
+		"    go run ./cmd/task <task> [arguments]\n\n" +
+		"  Available tasks:\n" +
+		"    alpha  Description for alpha\n" +
+		"    zebra  Description for zebra\n\n" +
+		"  Task help: ./run.ysh <task> --help\n"
 	if got := out.String(); got != want {
 		t.Errorf("help = %q, want %q", got, want)
 	}
@@ -156,6 +163,86 @@ func TestHelp(t *testing.T) {
 	}
 	if err := runner.Register(Task{Name: "help", Description: "Replacement", Run: func([]string) error { return nil }}); err == nil {
 		t.Error("Register() accepted the reserved help task")
+	}
+	for _, flag := range []string{"-h", "--help"} {
+		out.Reset()
+		if err := runner.Run([]string{flag}); err != nil || out.String() != want {
+			t.Errorf("Run(%q): error = %v, output = %q", flag, err, out.String())
+		}
+	}
+}
+
+func TestTaskHelp(t *testing.T) {
+	var out bytes.Buffer
+	runner := New(&out)
+	var called bool
+	var gotArgs []string
+	if err := runner.Register(Task{
+		Name: "example", Description: "Run an example task",
+		Usage: "example [flags]", Details: "More details",
+		MaxArgs: -1,
+		Run: func(args []string) error {
+			called = true
+			gotArgs = args
+			return nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "  GOPHINQ / EXAMPLE\n\n" +
+		"  Usage:\n" +
+		"    ./run.ysh example [flags]\n" +
+		"    ./run.sh example [flags]\n" +
+		"    .\\run.ps1 example [flags]\n" +
+		"    go run ./cmd/task example [flags]\n\n" +
+		"  Run an example task\n\n" +
+		"  More details\n\n" +
+		"  All tasks: go run ./cmd/task help\n"
+	for _, args := range [][]string{{"example", "-h"}, {"example", "--help"}, {"help", "example"}} {
+		out.Reset()
+		if err := runner.Run(args); err != nil || out.String() != want || called {
+			t.Errorf("Run(%q): error = %v, called = %v, output = %q", args, err, called, out.String())
+		}
+	}
+	args := []string{"--", "--help"}
+	if err := runner.Run(append([]string{"example"}, args...)); err != nil || !called || !slices.Equal(gotArgs, args) {
+		t.Errorf("forwarded arguments: error = %v, called = %v, args = %q", err, called, gotArgs)
+	}
+	if err := runner.Run([]string{"help", "missing"}); !errors.Is(err, ErrUsage) {
+		t.Errorf("help for unknown task: error = %v, want usage error", err)
+	}
+}
+
+func TestHelpColor(t *testing.T) {
+	var out bytes.Buffer
+	runner := New(&out)
+	if err := runner.Register(Task{Name: "example", Description: "Example", Run: func([]string) error { return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	if runner.color {
+		t.Fatal("buffer output unexpectedly enabled color")
+	}
+	runner.color = true
+	if err := runner.Run(nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "\x1b[1;36m") || !strings.Contains(out.String(), "\x1b[32m") {
+		t.Errorf("colored help = %q, want ANSI colors", out.String())
+	}
+	t.Setenv("NO_COLOR", "1")
+	file, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { file.Close() })
+	if supportsColor(file) {
+		t.Error("NO_COLOR did not disable color")
+	}
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "dumb")
+	if supportsColor(file) {
+		t.Error("TERM=dumb did not disable color")
 	}
 }
 

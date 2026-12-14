@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,10 +38,12 @@ func TestCLI(t *testing.T) {
 		{name: "help", args: []string{"help"}, wantStdout: "Available tasks:", wantTasks: true},
 		{name: "version", args: []string{"version"}, wantStdout: "go version "},
 		{name: "unknown task", args: []string{"unknown"}, wantExit: 2, wantStderr: `unknown task "unknown"`},
-		{name: "invalid arguments", args: []string{"help", "extra"}, wantExit: 2, wantStderr: `task "help" received 1 arguments`},
-		{name: "verify arguments", args: []string{"verify", "extra"}, wantExit: 2, wantStderr: `task "verify" received 1 arguments`},
-		{name: "format check arguments", args: []string{"fmt-check", "-w"}, wantExit: 2, wantStderr: `task "fmt-check" received 1 arguments`},
-		{name: "check arguments", args: []string{"check", "extra"}, wantExit: 2, wantStderr: `task "check" received 1 arguments`},
+		{name: "invalid arguments", args: []string{"help", "extra", "more"}, wantExit: 2, wantStderr: `task "help" received 2 arguments`},
+		{name: "format arguments", args: []string{"fmt", "-w"}, wantExit: 2, wantStderr: `task "fmt" received 1 arguments`},
+		{name: "removed check task", args: []string{"check"}, wantExit: 2, wantStderr: `unknown task "check"`},
+		{name: "bench short help", args: []string{"bench", "-h"}, wantStdout: "./run.ysh bench [go test flags]"},
+		{name: "bench long help", args: []string{"bench", "--help"}, wantStdout: "./run.ysh bench [go test flags]"},
+		{name: "unknown task help", args: []string{"help", "missing"}, wantExit: 2, wantStderr: `unknown task "missing"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,10 +70,31 @@ func TestCLI(t *testing.T) {
 				t.Errorf("stderr = %q, want %q", stderr.String(), tt.wantStderr)
 			}
 			if tt.wantTasks {
-				for _, name := range []string{"bench", "build", "check", "coverage", "fmt", "fmt-check", "race", "test", "version", "vet", "verify"} {
-					if !strings.Contains(stdout.String(), "  "+name+"\t") {
-						t.Errorf("help does not list task %q: %q", name, stdout.String())
+				var names []string
+				section := strings.SplitN(stdout.String(), "Available tasks:\n", 2)
+				if len(section) == 2 {
+					for line := range strings.SplitSeq(strings.SplitN(section[1], "\n\n", 2)[0], "\n") {
+						if fields := strings.Fields(line); len(fields) > 0 {
+							names = append(names, fields[0])
+						}
 					}
+				}
+				want := []string{"bench", "build", "fmt", "lint", "race", "unit-test", "version", "vuln"}
+				if !slices.Equal(names, want) {
+					t.Errorf("listed tasks = %q, want %q", names, want)
+				}
+			}
+			if strings.Contains(stdout.String(), "\x1b[") {
+				t.Errorf("redirected output contains ANSI colors: %q", stdout.String())
+			}
+			if strings.HasPrefix(tt.name, "bench ") {
+				for _, text := range []string{"Run benchmarks separately", "-benchmem", "-benchtime=1x"} {
+					if !strings.Contains(stdout.String(), text) {
+						t.Errorf("bench help missing %q: %q", text, stdout.String())
+					}
+				}
+				if strings.Contains(stdout.String(), "ns/op") {
+					t.Errorf("bench help unexpectedly ran benchmarks: %q", stdout.String())
 				}
 			}
 		})

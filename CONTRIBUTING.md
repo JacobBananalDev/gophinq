@@ -3,8 +3,8 @@
 Thank you for helping build an expressive, type-safe Go library. Contributions
 to code, documentation, tests, and design discussions are welcome.
 
-> The repository foundation is complete. Library functionality has not yet
-> been implemented. Please also follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+> The library is in early development. See the [README](README.md) for
+> implemented functionality and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Prerequisites
 
@@ -70,11 +70,10 @@ go test -bench=. -benchmem ./...
 
 Race detection can require CGO and a compatible C compiler for the target
 platform. Run race detection and benchmarks only when relevant and supported.
-The repository currently has no Go packages, so package-level build, test, vet,
-race, and benchmark validation is not applicable. For documentation-only
-changes, check changed Markdown links and run `git diff --check` instead of
-unnecessary package commands. Report checks that could not be run and any
-platform limitations.
+The [development guide](README.md#development) also describes the task
+runner and security tools. For documentation-only changes, check changed
+Markdown links and run `git diff --check` instead of unnecessary package
+commands. Report checks that could not be run and any platform limitations.
 
 ## Submit a Pull Request
 

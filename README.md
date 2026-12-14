@@ -163,8 +163,31 @@ See the [architecture](docs/architecture.md) for approved design decisions.
 ## Development
 
 Development requires [Go](https://go.dev/dl/) 1.27.5 or later and
-[Git](https://git-scm.com/). Use `go build ./...` and `go test ./...` to build
-and test the current package.
+[Git](https://git-scm.com/). The primary task entry point is `./run.ysh`;
+`./run.sh`, `.\run.ps1` (PowerShell 7.3+), and `go run ./cmd/task` are
+alternatives. `run.ysh` requires [YSH](https://www.oilshell.org/).
+Run an entry point without arguments to list tasks, or use
+`./run.ysh bench --help` for task-specific help.
+
+`fmt` modifies Go files; the other tasks do not intentionally format them.
+Native Go commands remain available, including `gofmt -l .`, `go build ./...`,
+`go test ./...`, `go vet ./...`, and `go mod verify`. To see library and tooling
+coverage separately, run `go test -cover .` and
+`go test -cover ./cmd/task ./internal/taskrunner`.
+
+### Security tools
+
+`lint` runs `go vet` and gosec; `vuln` runs govulncheck. Their versions are
+pinned in `go.mod` as Go tools. Prepare the dependencies explicitly:
+
+```sh
+go mod download
+```
+
+The scanner subprocesses do not download missing modules or toolchains.
+The initial `go run` invocation follows the usual Go environment settings.
+`lint` disables gosec's AI-provider environment configuration. Govulncheck uses
+the Go vulnerability database, which normally requires network access.
 
 ## Documentation
 

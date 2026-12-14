@@ -1,0 +1,5 @@
+#!/usr/bin/env ysh
+set -eu
+
+CDPATH= cd "$(dirname "$0")"
+exec go run ./cmd/task "$@"

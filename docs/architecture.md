@@ -2,45 +2,66 @@
 
 ## Status and Scope
 
-gophinq is a Go library inspired by C# LINQ and .NET utility APIs. The project
-is in its foundation stage: collection queries and other utilities are planned,
-not implemented. See the [roadmap](roadmap.md) for proposed milestones.
+gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
-## Requirements
+The project foundation is complete, but collection queries and utility APIs
+remain planned and have not been implemented. GitHub Issues and Milestones
+track implementation work; see the [roadmap](roadmap.md) for release goals.
+
+## Architectural Requirements
+
+These requirements describe the project regardless of current implementation:
 
 - Require Go 1.27.5 or later.
 - Maintain zero external runtime dependencies.
 - Support native Go development on Linux, macOS, and Windows.
-- Keep Docker optional; a Docker Compose development workflow is planned, not
-  implemented.
-- Use Go 1.27.5 as the baseline for future Docker and CI configurations.
+- Use native Go commands as the primary development workflow.
+- Avoid unnecessary development infrastructure or tooling dependencies.
+- Prefer idiomatic Go and compile-time type safety.
+- Favor non-mutating operations and predictable performance.
+- Document exported APIs, including behavior, edge cases, and important costs.
+- Preserve public API compatibility after public releases unless a breaking
+  change is explicitly approved and documented.
 
-## Design Principles
+Native Linux, macOS, and Windows support is an intentional compatibility goal,
+not a claim that every platform has been tested.
+
+## Engineering Principles
 
 - Prefer idiomatic Go over direct translations of C# APIs.
 - Use generics for compile-time type safety and expressive composition.
-- Favor non-mutating operations and predictable performance.
-- Document exported APIs, including their behavior and any important costs.
+- Favor lazy evaluation when it is idiomatic and avoids unnecessary work.
 - Avoid unnecessary reflection, abstractions, and allocations.
+- Use standard Go testing, table-driven tests, and benchmarks where appropriate.
+- Preserve native cross-platform behavior without platform-specific runtime
+  dependencies.
 
-## Future Query Architecture
+## Proposed Query Architecture
+
+Query types, package boundaries, iteration semantics, reuse behavior, evaluation
+strategies, error handling, and public API shape remain open design decisions.
+They will be evaluated in a dedicated core query architecture GitHub issue.
 
 Go 1.27 permits methods on concrete types to declare their own type parameters.
 This may enable fluent, type-safe transformations between element types.
 Interface methods cannot declare type parameters or be implemented by generic
-methods, so any future interface design must account for that limitation.
+methods, so interface designs must account for that limitation.
 
-The query architecture should evaluate the standard library's `iter.Seq` and
-lazy evaluation alongside other idiomatic approaches. Package boundaries,
-iteration and reuse semantics, error handling, and the public API remain open
-decisions for the core query architecture task.
+These language capabilities are described in the
+[Go 1.27 release documentation](https://go.dev/doc/go1.27) and the
+[Go blog's generic methods overview](https://go.dev/blog/generic-methods).
+They provide implementation options, but do not establish a final API.
+
+The upcoming core query architecture issue must evaluate package boundaries,
+standard library `iter.Seq` support, lazy evaluation, reuse semantics, error
+handling, and public API compatibility.
 
 ## Repository Structure
 
 - `go.mod` defines the module path and minimum Go version.
-- `README.md` introduces the project and its current status.
-- `docs/` contains the roadmap, task descriptions, and project guidance.
-- `.github/copilot-instructions.md` describes the project's Copilot workflow.
-- `assets/` contains the project mascot.
+- `README.md` introduces the project and current status.
+- `docs/` contains permanent project guidance and planning documentation.
+- `.github/copilot-instructions.md` defines the development workflow.
+- `assets/` contains project branding.
 
-Library packages and Docker or CI configurations have not yet been established.
+Library packages have not yet been established.

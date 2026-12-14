@@ -4,57 +4,66 @@
 
 Provide an expressive, type-safe, and performant Go library inspired by C# LINQ and .NET utilities.
 
-## v0.1.0 — Core Collection Library
+## Project Status
 
-| Task | Title | Status |
-| --- | --- | --- |
-| 001 | Project foundation | Complete |
-| 002 | Docker development environment | Planned |
-| 003 | CI/CD and quality gates | Planned |
-| 004 | Core query architecture | Planned |
-| 005 | Filtering and transformation | Planned |
-| 006 | Collection operations | Planned |
-| 007 | Searching and validation | Planned |
-| 008 | Lazy evaluation | Planned |
-| 009 | Testing and benchmarking | Planned |
-| 010 | Documentation and examples | Planned |
-| 011 | Initial release | Planned |
+The repository foundation is complete. Library implementation has not started;
+collection queries and utility APIs remain planned.
 
-## v0.2.0 — Sorting and Aggregation
+## Development Tracking
 
-- OrderBy, OrderByDescending, Reverse
-- Sum, Average, Min, Max
+Implementation work is tracked with GitHub Issues and release Milestones:
 
-## v0.3.0 — Numeric Utilities
+- [GitHub Issues](https://github.com/JacobBananalDev/gophinq/issues)
+- [GitHub Milestones](https://github.com/JacobBananalDev/gophinq/milestones)
 
-- Add, Subtract, Multiply, Divide
-- Abs, Clamp, numeric conversions
+Issues define detailed requirements and acceptance criteria. Milestones organize
+work toward release goals.
 
-## v0.4.0 — String Utilities
+## v0.1.0 — Initial Release
 
-- Trim, Split, Replace
-- IsEmpty, IsBlank, string transformations
+The current milestone establishes the library foundation and initial public API.
 
-## v0.5.0 — Advanced Collections
+### Core Library
 
-- GroupBy, Join, SelectMany, Distinct, Chunk, set operations
+- Establish the core query architecture.
+- Provide the initial collection operation set.
+- Preserve compile-time type safety for available operations.
+- Define predictable iteration, reuse, and lazy-evaluation behavior.
+- Keep operations idiomatic, composable, and non-mutating by default.
+- Document public APIs and behavioral tradeoffs.
 
-## v0.6.0 — Performance and Reliability
+### Quality and API
 
-- Allocation optimization, benchmark comparisons, memory profiling, API consistency
+- Add focused table-driven tests and boundary coverage.
+- Add benchmarks for performance-sensitive operations.
+- Establish practical GoDoc documentation and examples.
+- Maintain zero external runtime dependencies.
+- Preserve public API compatibility once an API is released.
 
-## v1.0.0 — Stable Public API
+## Potential Future Enhancements
 
-- Stable API contract, comprehensive documentation, compatibility guarantees
+Future library areas may include:
+
+- Sorting and aggregation operations.
+- Numeric utilities.
+- String utilities.
+- Advanced collection operations such as grouping and joining.
+- Allocation optimization and performance improvements.
+- A stable public API with compatibility guarantees.
+
+These areas are potential enhancements rather than committed release
+requirements. Detailed scope and scheduling will be recorded in GitHub Issues
+associated with release milestones.
 
 ## Engineering Goals
 
 - Zero external runtime dependencies.
 - Compile-time type safety and idiomatic Go APIs.
 - Predictable performance and non-mutating operations by default.
-- Native Linux, macOS, and Windows support, verified in CI.
-- Optional Docker development with Docker Compose; no mandatory Docker, Guix, Mise, YSH, or Make.
+- Native Linux, macOS, and Windows support is intended. Compatibility is
+  verified only on platforms and toolchains that are actually tested.
 - Semantic versioning and accessible contributor experience.
+- Development tooling and infrastructure will be introduced only when justified
+  by established project needs.
 
-All roadmap features are proposals until implemented and validated. The minimum
-Go version is 1.27.5; the final query architecture remains undecided.
+All roadmap features are proposals until implemented and validated.

@@ -4,9 +4,10 @@
 
 gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
-The project foundation is complete, but collection queries and utility APIs
-remain planned and have not been implemented. GitHub Issues and Milestones
-track implementation work; see the [roadmap](roadmap.md) for release goals.
+The unreleased core query API implements slice-backed query creation and
+materialization. Additional query operators and utility APIs remain planned.
+GitHub Issues and Milestones track implementation work; see the
+[roadmap](roadmap.md) for release goals.
 
 ## Architectural Requirements
 
@@ -36,25 +37,80 @@ not a claim that every platform has been tested.
 - Preserve native cross-platform behavior without platform-specific runtime
   dependencies.
 
-## Proposed Query Architecture
+## Core Query Architecture
 
-Query types, package boundaries, iteration semantics, reuse behavior, evaluation
-strategies, error handling, and public API shape remain open design decisions.
-They will be evaluated in a dedicated core query architecture GitHub issue.
+The core query API lives in the root `gophinq` package. Its initial public API
+consists of a concrete generic `Query[T]` type with unexported state,
+`From[T any](source []T) Query[T]` for creating a query from a slice, and
+`func (q Query[T]) ToSlice() []T` for materializing its results.
 
-Go 1.27 permits methods on concrete types to declare their own type parameters.
-This may enable fluent, type-safe transformations between element types.
-Interface methods cannot declare type parameters or be implemented by generic
-methods, so interface designs must account for that limitation.
+Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
+`From` binds the source without traversing or copying it, and `ToSlice`
+enumerates the sequence eagerly. Repeated calls to `ToSlice` on a query created
+from a slice re-read that slice. The query borrows the source, so changes to
+elements in its backing array may be observed; query operations do not mutate
+the source. Each materialization has independent slice storage.
+Elements are copied by value; referenced data within them may still be shared.
+
+Nil and empty source slices both represent a query with no elements. In keeping
+with that behavior, `ToSlice` returns nil when the query yields no elements.
+The zero value of `Query[T]` is also an empty query. `From` begins a query and
+`ToSlice` is a terminal operation; filtering, projection, and other query
+operators are added only by their own implementation work.
+
+The concrete type provides compile-time type safety while keeping the initial
+abstraction small. Go 1.27 permits methods on concrete types to declare their
+own type parameters, which can support future type-changing fluent operations.
+Interface methods cannot declare type parameters, so an interface-based query
+would constrain that design without providing a current requirement. Generic
+methods and additional operators are not part of this initial API.
+
+Storing the slice directly would be simpler for slice-only queries and could
+avoid iterator-function overhead. The `iter.Seq` representation instead
+supports future lazy composition without limiting queries to slices, but may
+introduce indirection and allocations. Repeatability depends on the sequence
+source; the initial slice-backed queries are repeatable.
+
+An eager snapshot at `From` would isolate results from later replacements of
+source elements and pay for traversal and allocation once, even if the query
+were never consumed; referenced data could still be shared. The chosen lazy
+binding avoids that upfront copy but observes changes to the borrowed slice
+and re-enumerates on each `ToSlice` call. Materialization is explicitly eager
+and allocates result storage for non-empty queries.
+
+The standard-library iterator and slice APIs provide the implementation
+building blocks without adding external runtime dependencies. `From` and
+`ToSlice` do not require error returns; error propagation for future operations
+that may fail remains an open design decision.
 
 These language capabilities are described in the
 [Go 1.27 release documentation](https://go.dev/doc/go1.27) and the
 [Go blog's generic methods overview](https://go.dev/blog/generic-methods).
-They provide implementation options, but do not establish a final API.
 
-The upcoming core query architecture issue must evaluate package boundaries,
-standard library `iter.Seq` support, lazy evaluation, reuse semantics, error
-handling, and public API compatibility.
+## Package Organization
+
+The project remains a single Go module. The root `gophinq` package contains
+core LINQ-inspired query and collection operations. Future domain packages
+include `numeric/` for numeric utilities and `stringx/` for string utilities;
+the latter avoids confusion with the standard-library `strings` package.
+Practical examples belong under `examples/`, organized by domain.
+
+`internal/iterator/` and `internal/constraints/` are reserved for shared
+private helpers only when actual functionality requires them. Future packages
+and directories are architectural plans, not part of the initial core query
+implementation.
+
+Keep source files organized by functional responsibility and tests alongside
+the corresponding source. The initial core query implementation is limited to
+`doc.go`, `query.go`, `query_test.go`, `conversion.go`, and
+`conversion_test.go`; benchmarks belong in the relevant test files.
+
+Keep package boundaries clear and dependency directions acyclic. The root
+package must not depend on future domain packages. Public packages may share
+helpers from `internal/` when needed, but internal packages must not depend on
+public packages. Examples depend on public APIs, not on implementation details.
+Avoid introducing abstractions or helper packages before there is a concrete
+need.
 
 ## Repository Structure
 
@@ -64,4 +120,6 @@ handling, and public API compatibility.
 - `.github/copilot-instructions.md` defines the development workflow.
 - `assets/` contains project branding.
 
-Library packages have not yet been established.
+The initial root-package source files are introduced by the core query
+architecture work. Future domain and internal packages are created only when
+they contain necessary functionality.

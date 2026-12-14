@@ -6,8 +6,9 @@ Provide an expressive, type-safe, and performant Go library inspired by C# LINQ 
 
 ## Project Status
 
-The repository foundation is complete. Library implementation has not started;
-collection queries and utility APIs remain planned.
+The repository foundation and unreleased core query API are implemented. The
+API creates queries from slices and materializes results; additional query
+operators and utility APIs remain planned. The v0.1.0 milestone is in progress.
 
 ## Development Tracking
 

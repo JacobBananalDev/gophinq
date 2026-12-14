@@ -4,8 +4,9 @@
 
 gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
-The unreleased core query API implements slice-backed query creation and
-materialization. Additional query operators and utility APIs remain planned.
+The unreleased core query API implements slice-backed query creation,
+filtering, projection, and materialization. Additional query operators and
+utility APIs remain planned.
 GitHub Issues and Milestones track implementation work; see the
 [roadmap](roadmap.md) for release goals.
 
@@ -39,10 +40,11 @@ not a claim that every platform has been tested.
 
 ## Core Query Architecture
 
-The core query API lives in the root `gophinq` package. Its initial public API
+The core query API lives in the root `gophinq` package. Its current public API
 consists of a concrete generic `Query[T]` type with unexported state,
-`From[T any](source []T) Query[T]` for creating a query from a slice, and
-`func (q Query[T]) ToSlice() []T` for materializing its results.
+`From[T any](source []T) Query[T]` for creating a query from a slice, `Where`
+for filtering, `Select` for type-changing projection, and `ToSlice` for
+materializing its results.
 
 Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
 `From` binds the source without traversing or copying it, and `ToSlice`
@@ -54,20 +56,22 @@ Elements are copied by value; referenced data within them may still be shared.
 
 Nil and empty source slices both represent a query with no elements. In keeping
 with that behavior, `ToSlice` returns nil when the query yields no elements.
-The zero value of `Query[T]` is also an empty query. `From` begins a query and
-`ToSlice` is a terminal operation; filtering, projection, and other query
-operators are added only by their own implementation work.
+The zero value of `Query[T]` is also an empty query. `From` begins a query,
+`Where` and `Select` compose lazy queries, and `ToSlice` is a terminal
+operation. Selectors and predicates run on each enumeration, and nil callbacks
+panic immediately.
 
 The concrete type provides compile-time type safety while keeping the initial
 abstraction small. Go 1.27 permits methods on concrete types to declare their
-own type parameters, which can support future type-changing fluent operations.
+own type parameters, enabling type-changing fluent operations.
 Interface methods cannot declare type parameters, so an interface-based query
 would constrain that design without providing a current requirement. Generic
-methods and additional operators are not part of this initial API.
+methods allow `Select` to return a query with a different element type while
+preserving fluent chaining. Additional operators remain planned.
 
 Storing the slice directly would be simpler for slice-only queries and could
 avoid iterator-function overhead. The `iter.Seq` representation instead
-supports future lazy composition without limiting queries to slices, but may
+supports lazy composition without limiting queries to slices, but may
 introduce indirection and allocations. Repeatability depends on the sequence
 source; the initial slice-backed queries are repeatable.
 
@@ -101,9 +105,7 @@ and directories are architectural plans, not part of the initial core query
 implementation.
 
 Keep source files organized by functional responsibility and tests alongside
-the corresponding source. The initial core query implementation is limited to
-`doc.go`, `query.go`, `query_test.go`, `conversion.go`, and
-`conversion_test.go`; benchmarks belong in the relevant test files.
+the corresponding source. Benchmarks belong in the relevant test files.
 
 Keep package boundaries clear and dependency directions acyclic. The root
 package must not depend on future domain packages. Public packages may share

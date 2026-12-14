@@ -31,9 +31,11 @@ func TestCLI(t *testing.T) {
 		wantExit   int
 		wantStdout string
 		wantStderr string
+		wantTasks  bool
 	}{
-		{name: "no arguments", wantStdout: "Available tasks:"},
-		{name: "help", args: []string{"help"}, wantStdout: "Available tasks:"},
+		{name: "no arguments", wantStdout: "Available tasks:", wantTasks: true},
+		{name: "help", args: []string{"help"}, wantStdout: "Available tasks:", wantTasks: true},
+		{name: "version", args: []string{"version"}, wantStdout: "go version "},
 		{name: "unknown task", args: []string{"unknown"}, wantExit: 2, wantStderr: `unknown task "unknown"`},
 		{name: "invalid arguments", args: []string{"help", "extra"}, wantExit: 2, wantStderr: `task "help" received 1 arguments`},
 	}
@@ -60,6 +62,13 @@ func TestCLI(t *testing.T) {
 			}
 			if tt.wantStderr == "" && stderr.Len() != 0 || tt.wantStderr != "" && !strings.Contains(stderr.String(), tt.wantStderr) {
 				t.Errorf("stderr = %q, want %q", stderr.String(), tt.wantStderr)
+			}
+			if tt.wantTasks {
+				for _, name := range []string{"build", "test", "version"} {
+					if !strings.Contains(stdout.String(), "  "+name+"\t") {
+						t.Errorf("help does not list task %q: %q", name, stdout.String())
+					}
+				}
 			}
 		})
 	}

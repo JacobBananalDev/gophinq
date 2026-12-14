@@ -1,0 +1,120 @@
+package taskrunner
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDevelopmentTasks(t *testing.T) {
+	isolateGitEnvironment(t)
+	repo := filepath.Join(t.TempDir(), "repository with spaces")
+	nested := filepath.Join(repo, "nested directory")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "init", "--quiet", repo)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("initialize repository: %v\n%s", err, output)
+	}
+	for name, content := range map[string]string{
+		"go.mod":          "module example.com/fixture\n\ngo 1.22\n",
+		"fixture.go":      "package fixture\nfunc Value() int { return 1 }\n",
+		"fixture_test.go": "package fixture\nimport \"testing\"\nfunc TestValue(t *testing.T) {}\nfunc TestFailure(t *testing.T) { t.Fatal(\"intentional failure\") }\n",
+	} {
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOPROXY", "off")
+	t.Chdir(nested)
+
+	var stdout, stderr bytes.Buffer
+	runner := New(&stdout)
+	if err := RegisterDevelopmentTasks(runner, &stderr); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := runner.Run([]string{"version"}); err != nil {
+		t.Fatalf("version: %v; stderr: %s", err, &stderr)
+	}
+	if !strings.HasPrefix(stdout.String(), "go version ") {
+		t.Errorf("version output = %q", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	if err := runner.Run([]string{"build"}); err != nil {
+		t.Fatalf("build from nested directory: %v; stderr: %s", err, &stderr)
+	}
+	err := runner.Run([]string{"build", "-not-a-real-flag"})
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || !strings.Contains(stderr.String(), "not-a-real-flag") {
+		t.Fatalf("build with invalid flag: error = %v; stderr: %s", err, &stderr)
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	if err := runner.Run([]string{"test", "-run", "^TestValue$"}); err != nil {
+		t.Fatalf("test with forwarded arguments: %v; stdout: %s; stderr: %s", err, &stdout, &stderr)
+	}
+	if !strings.Contains(stdout.String(), "example.com/fixture") {
+		t.Errorf("test output = %q, want fixture package", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	err = runner.Run([]string{"test"})
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() == 0 {
+		t.Fatalf("failing test error = %v, want subprocess failure", err)
+	}
+	if !strings.Contains(stdout.String(), "intentional failure") {
+		t.Errorf("failing test output = %q, want failure details", stdout.String())
+	}
+}
+
+func TestDevelopmentTaskOutsideRepository(t *testing.T) {
+	isolateGitEnvironment(t)
+	t.Chdir(t.TempDir())
+	var stderr bytes.Buffer
+	runner := New(&bytes.Buffer{})
+	if err := RegisterDevelopmentTasks(runner, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	err := runner.Run([]string{"build"})
+	if err == nil || !strings.Contains(err.Error(), "resolve repository root") || stderr.Len() == 0 {
+		t.Errorf("build outside repository: error = %v; stderr = %q", err, stderr.String())
+	}
+}
+
+func isolateGitEnvironment(t *testing.T) {
+	t.Helper()
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(name, "GIT_") {
+			t.Setenv(name, "")
+			if err := os.Unsetenv(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestDevelopmentTaskRegistrationFailure(t *testing.T) {
+	runner := New(&bytes.Buffer{})
+	if err := runner.Register(Task{
+		Name: "version", Description: "Existing task",
+		Run: func([]string) error { return nil },
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterDevelopmentTasks(runner, &bytes.Buffer{}); err == nil {
+		t.Error("RegisterDevelopmentTasks() accepted a duplicate task")
+	}
+}

@@ -15,7 +15,11 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	err := taskrunner.New(stdout).Run(args)
+	runner := taskrunner.New(stdout)
+	err := taskrunner.RegisterDevelopmentTasks(runner, stderr)
+	if err == nil {
+		err = runner.Run(args)
+	}
 	if err == nil {
 		return 0
 	}

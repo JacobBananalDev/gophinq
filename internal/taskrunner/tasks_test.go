@@ -17,14 +17,19 @@ func TestDevelopmentTasks(t *testing.T) {
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(repo, "internal", "tool"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.Command("git", "init", "--quiet", repo)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("initialize repository: %v\n%s", err, output)
 	}
 	for name, content := range map[string]string{
-		"go.mod":          "module example.com/fixture\n\ngo 1.22\n",
-		"fixture.go":      "package fixture\nfunc Value() int { return 1 }\n",
-		"fixture_test.go": "package fixture\nimport \"testing\"\nfunc TestValue(t *testing.T) {}\nfunc TestFailure(t *testing.T) { t.Fatal(\"intentional failure\") }\nfunc BenchmarkValue(b *testing.B) { for i := 0; i < b.N; i++ { Value() } }\n",
+		"go.mod":                     "module example.com/fixture\n\ngo 1.22\n",
+		"fixture.go":                 "package fixture\nfunc Value() int { return 1 }\n",
+		"fixture_test.go":            "package fixture\nimport \"testing\"\nfunc TestValue(t *testing.T) { Value() }\nfunc TestFailure(t *testing.T) { t.Fatal(\"intentional failure\") }\nfunc BenchmarkValue(b *testing.B) { for i := 0; i < b.N; i++ { Value() } }\n",
+		"internal/tool/tool.go":      "package tool\nfunc Value() int { return 2 }\n",
+		"internal/tool/tool_test.go": "package tool\nimport \"testing\"\nfunc TestValue(t *testing.T) { Value() }\n",
 	} {
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
@@ -88,6 +93,31 @@ func TestDevelopmentTasks(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "example.com/fixture") {
 		t.Errorf("test output = %q, want fixture package", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	if err := runner.Run([]string{"coverage", "-run", "^TestValue$"}); err != nil {
+		t.Fatalf("coverage with forwarded arguments: %v; stdout: %s; stderr: %s", err, &stdout, &stderr)
+	}
+	covered := make(map[string]bool)
+	for line := range strings.SplitSeq(stdout.String(), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[0] == "ok" && strings.Contains(line, "coverage:") {
+			covered[fields[1]] = true
+		}
+	}
+	for _, name := range []string{"example.com/fixture", "example.com/fixture/internal/tool"} {
+		if !covered[name] {
+			t.Errorf("coverage output does not identify %s: %q", name, stdout.String())
+		}
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	err = runner.Run([]string{"coverage"})
+	if !errors.As(err, &exitErr) || !strings.Contains(stdout.String(), "intentional failure") {
+		t.Errorf("coverage with failing test: error = %v; stdout = %q", err, stdout.String())
 	}
 	stdout.Reset()
 	stderr.Reset()

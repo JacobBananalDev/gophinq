@@ -27,8 +27,9 @@ behavior, and idiomatic APIs.
 
 ## Project Status
 
-> 🚧 **Early development:** The project foundation and core query architecture
-> are documented. Collection query APIs are not implemented or available yet.
+> 🚧 **Early development:** The unreleased core query API provides `From` for
+> slices and `ToSlice` for materialization. Query operators and utility APIs
+> remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
 and [release milestones](https://github.com/JacobBananalDev/gophinq/milestones)
@@ -54,8 +55,8 @@ See the [architecture](docs/architecture.md) for approved design decisions.
 ## Development
 
 Development requires [Go](https://go.dev/dl/) 1.27.5 or later and
-[Git](https://git-scm.com/). Library packages have not been implemented yet,
-so package-level build and test commands are not applicable at this stage.
+[Git](https://git-scm.com/). Use `go build ./...` and `go test ./...` to build
+and test the current package.
 
 ## Documentation
 

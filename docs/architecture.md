@@ -4,9 +4,10 @@
 
 gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
-The project foundation is complete, but collection queries and utility APIs
-remain planned and have not been implemented. GitHub Issues and Milestones
-track implementation work; see the [roadmap](roadmap.md) for release goals.
+The unreleased core query API implements slice-backed query creation and
+materialization. Additional query operators and utility APIs remain planned.
+GitHub Issues and Milestones track implementation work; see the
+[roadmap](roadmap.md) for release goals.
 
 ## Architectural Requirements
 

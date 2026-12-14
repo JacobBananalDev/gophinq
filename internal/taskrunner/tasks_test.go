@@ -53,10 +53,32 @@ func TestDevelopmentTasks(t *testing.T) {
 	if err := runner.Run([]string{"build"}); err != nil {
 		t.Fatalf("build from nested directory: %v; stderr: %s", err, &stderr)
 	}
+	if err := runner.Run([]string{"vet"}); err != nil {
+		t.Fatalf("vet from nested directory: %v; stderr: %s", err, &stderr)
+	}
+	if err := runner.Run([]string{"verify"}); err != nil {
+		t.Fatalf("verify from nested directory: %v; stderr: %s", err, &stderr)
+	}
+	if !strings.Contains(stdout.String(), "all modules verified") {
+		t.Errorf("verify output = %q, want module verification", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+
 	err := runner.Run([]string{"build", "-not-a-real-flag"})
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || !strings.Contains(stderr.String(), "not-a-real-flag") {
 		t.Fatalf("build with invalid flag: error = %v; stderr: %s", err, &stderr)
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	err = runner.Run([]string{"vet", "-not-a-real-flag"})
+	if !errors.As(err, &exitErr) || !strings.Contains(stderr.String(), "not-a-real-flag") {
+		t.Fatalf("vet with invalid flag: error = %v; stderr: %s", err, &stderr)
+	}
+	if err := runner.Run([]string{"verify", "extra"}); !errors.Is(err, ErrUsage) {
+		t.Errorf("verify with arguments: error = %v, want usage error", err)
 	}
 	stdout.Reset()
 	stderr.Reset()
@@ -76,6 +98,15 @@ func TestDevelopmentTasks(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "intentional failure") {
 		t.Errorf("failing test output = %q, want failure details", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("invalid module file\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err = runner.Run([]string{"verify"})
+	if !errors.As(err, &exitErr) || stderr.Len() == 0 {
+		t.Errorf("verify with invalid module: error = %v; stderr = %q", err, stderr.String())
 	}
 }
 

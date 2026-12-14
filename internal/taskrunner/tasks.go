@@ -15,11 +15,13 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 		description string
 		args        func([]string) []string
 		repository  bool
+		maxArgs     int
 	}{
 		{
 			name:        "version",
 			description: "Show the Go version",
 			args:        func(args []string) []string { return append([]string{"version"}, args...) },
+			maxArgs:     -1,
 		},
 		{
 			name:        "build",
@@ -29,6 +31,7 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 				return append(command, "./...")
 			},
 			repository: true,
+			maxArgs:    -1,
 		},
 		{
 			name:        "test",
@@ -37,6 +40,23 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 				return append([]string{"test", "./..."}, args...)
 			},
 			repository: true,
+			maxArgs:    -1,
+		},
+		{
+			name:        "vet",
+			description: "Vet all packages",
+			args: func(args []string) []string {
+				command := append([]string{"vet"}, args...)
+				return append(command, "./...")
+			},
+			repository: true,
+			maxArgs:    -1,
+		},
+		{
+			name:        "verify",
+			description: "Verify module dependencies",
+			args:        func([]string) []string { return []string{"mod", "verify"} },
+			repository:  true,
 		},
 	}
 
@@ -44,7 +64,7 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 		err := r.Register(Task{
 			Name:        task.name,
 			Description: task.description,
-			MaxArgs:     -1,
+			MaxArgs:     task.maxArgs,
 			Run: func(args []string) error {
 				var dir string
 				if task.repository {
@@ -61,7 +81,7 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 				cmd.Stdout = r.out
 				cmd.Stderr = stderr
 				if err := cmd.Run(); err != nil {
-					return fmt.Errorf("run go %s: %w", task.name, err)
+					return fmt.Errorf("run Go command: %w", err)
 				}
 				return nil
 			},

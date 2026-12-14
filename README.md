@@ -1,37 +1,61 @@
 <p align="center">
-  <img src="assets/mascot.png" alt="gophinq mascot" width="160">
+  <img src="assets/mascot.png" alt="gophinq mascot" width="128">
 </p>
 
 <h1 align="center">gophinq</h1>
 
-<p align="center">An expressive, type-safe Go library inspired by C# LINQ and .NET utility APIs.</p>
+<p align="center"><strong>Expressive, type-safe collection queries for Go.</strong></p>
 
-## Overview
+<p align="center">
+  Inspired by C# LINQ and .NET utilities, built with idiomatic Go.
+</p>
 
-gophinq aims to bring composable collection operations and useful data transformations to Go, drawing inspiration from C# LINQ and the .NET utility ecosystem while following idiomatic Go practices.
+<p align="center">
+  <a href="https://go.dev/doc/go1.27"><img src="https://img.shields.io/badge/Go-1.27.5%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8A2BE2" alt="MIT License"></a>
+  <a href="https://github.com/JacobBananalDev/gophinq/milestones"><img src="https://img.shields.io/badge/Milestone-v0.1.0-6F42C1" alt="Milestone v0.1.0"></a>
+</p>
 
-## Project Goals
+---
 
-- Provide type-safe APIs and expressive, fluent composition.
-- Favor idiomatic Go and predictable performance.
-- Maintain zero external runtime dependencies.
-- Target native Linux, macOS, and Windows development.
+## About
+
+gophinq is an open-source Go library project for expressive, composable
+collection operations and data transformations. It aims to bring familiar
+query patterns to Go while preserving compile-time type safety, predictable
+behavior, and idiomatic APIs.
 
 ## Project Status
 
-The repository foundation is complete, but library implementation has not
-started. Collection queries and utility APIs are planned, not available yet.
-See the [roadmap](docs/roadmap.md), [GitHub Issues](https://github.com/JacobBananalDev/gophinq/issues),
-and [GitHub Milestones](https://github.com/JacobBananalDev/gophinq/milestones)
-for project direction and current work.
+> 🚧 **Early development:** The project foundation and core query architecture
+> are documented. Collection query APIs are not implemented or available yet.
+
+Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
+and [release milestones](https://github.com/JacobBananalDev/gophinq/milestones)
+for current plans and progress.
 
 Native Linux, macOS, and Windows development is intended; compatibility on
 each platform is verified only when that platform is tested.
 
+---
+
+## Design Principles
+
+- 🧬 Compile-time type safety and expressive composition.
+- 🪶 Idiomatic Go with predictable performance and minimal allocations.
+- 🔄 Lazy evaluation and non-mutating operations where appropriate.
+- 📦 Zero external runtime dependencies.
+- 🌍 Native Linux, macOS, and Windows support as a compatibility goal.
+
+See the [architecture](docs/architecture.md) for approved design decisions.
+
+---
+
 ## Development
 
-Initial development requires [Go](https://go.dev/dl/) 1.27.5 or later and
-[Git](https://git-scm.com/). There are no Go packages to build or test yet.
+Development requires [Go](https://go.dev/dl/) 1.27.5 or later and
+[Git](https://git-scm.com/). Library packages have not been implemented yet,
+so package-level build and test commands are not applicable at this stage.
 
 ## Documentation
 
@@ -39,6 +63,8 @@ Initial development requires [Go](https://go.dev/dl/) 1.27.5 or later and
 - [Roadmap](docs/roadmap.md)
 - [Changelog and versioning](CHANGELOG.md)
 - [Mascot provenance](assets/README.md)
+
+---
 
 ## Contributing
 
@@ -48,4 +74,4 @@ and [code of conduct](CODE_OF_CONDUCT.md). Report security concerns using the
 
 ## License
 
-gophinq is licensed under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE).

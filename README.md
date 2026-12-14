@@ -28,7 +28,8 @@ behavior, and idiomatic APIs.
 ## Project Status
 
 > 🚧 **Early development:** The implemented core API provides lazy query
-> construction and composition, slice materialization, and element retrieval.
+> construction and composition, slice materialization, element retrieval, and
+> quantifier operations.
 > Additional query operators and utility APIs remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
@@ -54,6 +55,9 @@ The following operations are implemented:
 | `Last` | `func (q Query[T]) Last() (T, bool)` | Retrieves the last value; consumes the sequence. |
 | `Single` | `func (q Query[T]) Single() (T, error)` | Requires exactly one value; returns `ErrNoElements` or `ErrMultipleElements` otherwise. |
 | `ElementAt` | `func (q Query[T]) ElementAt(index int) (T, bool)` | Retrieves a zero-based index; returns false for negative or out-of-range indexes. |
+| `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
+| `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
+| `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
 Sorting, aggregation, numeric and string utilities, grouping, and joining are
@@ -84,6 +88,11 @@ func main() {
 	one, err := gophinq.From([]int{42}).Single()
 	fmt.Println(first, firstOK, last, lastOK, third, thirdOK, one, err)
 
+	anyLarge := values.Where(func(value int) bool { return value > 3 }).Any()
+	allPositive := values.All(func(value int) bool { return value > 0 })
+	containsThree := values.Contains(3, func(a, b int) bool { return a == b })
+	fmt.Println(values.Any(), anyLarge, allPositive, containsThree)
+
 	result := gophinq.From([][]int{{1, 2}, {3, 4}}).
 		SelectMany(func(values []int) []int { return values }).
 		Where(func(value int) bool { return value%2 == 0 }).
@@ -97,8 +106,14 @@ Output:
 
 ```text
 1 true 4 true 3 true 42 <nil>
+true true true true
 [2 4]
 ```
+
+For an empty query, `Any` and `Contains` return false and `All` returns true.
+`All` and `Contains` panic immediately on nil callbacks, even for empty
+queries. `Contains` uses the caller's equality function, including for
+non-comparable element types.
 
 Run the allocation-reporting benchmarks with:
 
@@ -117,6 +132,16 @@ Representative element-operation results from Go 1.27.5 on Linux/amd64
 | `Last` | 1,078 | 48 | 2 |
 | `Single` | 83.67 | 80 | 3 |
 | `ElementAt` | 814.4 | 65 | 3 |
+
+Representative quantifier results on the same Go version and platform use
+1,024 zero-valued integers. `Any` stops at the first element, `All` checks
+every element, and `Contains` searches unsuccessfully for `1`:
+
+| Benchmark | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| `Any` | 45.46 | 25 | 2 |
+| `All` | 1,968 | 33 | 2 |
+| `Contains` | 2,943 | 49 | 2 |
 
 Benchmark results depend on the machine and Go version; run the command above
 to measure your environment.

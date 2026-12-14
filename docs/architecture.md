@@ -50,6 +50,7 @@ enumerates the sequence eagerly. Repeated calls to `ToSlice` on a query created
 from a slice re-read that slice. The query borrows the source, so changes to
 elements in its backing array may be observed; query operations do not mutate
 the source. Each materialization has independent slice storage.
+Elements are copied by value; referenced data within them may still be shared.
 
 Nil and empty source slices both represent a query with no elements. In keeping
 with that behavior, `ToSlice` returns nil when the query yields no elements.
@@ -63,6 +64,19 @@ own type parameters, which can support future type-changing fluent operations.
 Interface methods cannot declare type parameters, so an interface-based query
 would constrain that design without providing a current requirement. Generic
 methods and additional operators are not part of this initial API.
+
+Storing the slice directly would be simpler for slice-only queries and could
+avoid iterator-function overhead. The `iter.Seq` representation instead
+supports future lazy composition without limiting queries to slices, but may
+introduce indirection and allocations. Repeatability depends on the sequence
+source; the initial slice-backed queries are repeatable.
+
+An eager snapshot at `From` would isolate results from later replacements of
+source elements and pay for traversal and allocation once, even if the query
+were never consumed; referenced data could still be shared. The chosen lazy
+binding avoids that upfront copy but observes changes to the borrowed slice
+and re-enumerates on each `ToSlice` call. Materialization is explicitly eager
+and allocates result storage for non-empty queries.
 
 The standard-library iterator and slice APIs provide the implementation
 building blocks without adding external runtime dependencies. `From` and

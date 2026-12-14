@@ -27,6 +27,12 @@ func ExampleQuery_Single() {
 	// Output: 42 <nil>
 }
 
+func ExampleQuery_ElementAt() {
+	value, ok := gophinq.From([]string{"Ada", "Grace"}).ElementAt(1)
+	fmt.Println(value, ok)
+	// Output: Grace true
+}
+
 func TestFirst(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -185,6 +191,91 @@ func TestLastWithCustomType(t *testing.T) {
 	}
 }
 
+func TestElementAt(t *testing.T) {
+	tests := []struct {
+		name   string
+		query  gophinq.Query[int]
+		index  int
+		want   int
+		wantOK bool
+	}{
+		{
+			name:   "first element",
+			query:  gophinq.From([]int{2, 3, 4}),
+			index:  0,
+			want:   2,
+			wantOK: true,
+		},
+		{
+			name:   "middle element",
+			query:  gophinq.From([]int{2, 3, 4}),
+			index:  1,
+			want:   3,
+			wantOK: true,
+		},
+		{
+			name:   "last element",
+			query:  gophinq.From([]int{2, 3, 4}),
+			index:  2,
+			want:   4,
+			wantOK: true,
+		},
+		{
+			name:   "zero-valued element",
+			query:  gophinq.From([]int{1, 0, 3}),
+			index:  1,
+			want:   0,
+			wantOK: true,
+		},
+		{
+			name:  "negative index",
+			query: gophinq.From([]int{1, 2, 3}),
+			index: -1,
+		},
+		{
+			name:  "out-of-range index",
+			query: gophinq.From([]int{1, 2, 3}),
+			index: 3,
+		},
+		{
+			name:  "nil source",
+			query: gophinq.From([]int(nil)),
+			index: 0,
+		},
+		{
+			name:  "empty source",
+			query: gophinq.From([]int{}),
+			index: 0,
+		},
+		{
+			name:  "zero-value query",
+			query: gophinq.Query[int]{},
+			index: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := tt.query.ElementAt(tt.index)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("ElementAt(%d) = (%d, %t), want (%d, %t)", tt.index, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
+func TestElementAtWithCustomType(t *testing.T) {
+	type record struct {
+		name string
+	}
+
+	want := record{name: "Grace"}
+	got, ok := gophinq.From([]record{{name: "Ada"}, want}).ElementAt(1)
+	if !ok || got != want {
+		t.Errorf("ElementAt(1) = (%v, %t), want (%v, true)", got, ok, want)
+	}
+}
+
 func TestSingleStopsAfterSecondYield(t *testing.T) {
 	predicateCalls := 0
 	query := gophinq.From([]int{1, 2, 3}).Where(func(int) bool {
@@ -198,6 +289,54 @@ func TestSingleStopsAfterSecondYield(t *testing.T) {
 	}
 	if predicateCalls != 2 {
 		t.Errorf("predicate called %d times, want 2", predicateCalls)
+	}
+}
+
+func TestElementAtStopsAfterRequestedIndex(t *testing.T) {
+	predicateCalls := 0
+	query := gophinq.From([]int{1, 2, 3}).Where(func(int) bool {
+		predicateCalls++
+		return true
+	})
+
+	got, ok := query.ElementAt(1)
+	if got != 2 || !ok {
+		t.Fatalf("ElementAt(1) = (%d, %t), want (2, true)", got, ok)
+	}
+	if predicateCalls != 2 {
+		t.Errorf("predicate called %d times, want 2", predicateCalls)
+	}
+}
+
+func TestElementAtNegativeIndexDoesNotEnumerate(t *testing.T) {
+	predicateCalls := 0
+	query := gophinq.From([]int{1, 2, 3}).Where(func(int) bool {
+		predicateCalls++
+		return true
+	})
+
+	got, ok := query.ElementAt(-1)
+	if got != 0 || ok {
+		t.Fatalf("ElementAt(-1) = (%d, %t), want (0, false)", got, ok)
+	}
+	if predicateCalls != 0 {
+		t.Errorf("predicate called %d times, want 0", predicateCalls)
+	}
+}
+
+func TestElementAtOutOfRangeConsumesSequence(t *testing.T) {
+	predicateCalls := 0
+	query := gophinq.From([]int{1, 2, 3}).Where(func(int) bool {
+		predicateCalls++
+		return true
+	})
+
+	got, ok := query.ElementAt(3)
+	if got != 0 || ok {
+		t.Fatalf("ElementAt(3) = (%d, %t), want (0, false)", got, ok)
+	}
+	if predicateCalls != 3 {
+		t.Errorf("predicate called %d times, want 3", predicateCalls)
 	}
 }
 
@@ -281,6 +420,18 @@ func TestSingleComposesWithWhereSelectAndSelectMany(t *testing.T) {
 	}
 }
 
+func TestElementAtComposesWithWhereSelectAndSelectMany(t *testing.T) {
+	query := gophinq.From([][]int{{1, 2}, {3, 4}}).
+		SelectMany(func(values []int) []int { return values }).
+		Where(func(value int) bool { return value%2 == 0 }).
+		Select(strconv.Itoa)
+
+	got, ok := query.ElementAt(1)
+	if got != "4" || !ok {
+		t.Errorf("ElementAt(1) = (%q, %t), want (%q, true)", got, ok, "4")
+	}
+}
+
 func TestFirstCanBeRepeatedWithoutMutatingSource(t *testing.T) {
 	source := []int{1, 2, 3}
 	predicateCalls := 0
@@ -344,13 +495,36 @@ func TestSingleCanBeRepeatedWithoutMutatingSource(t *testing.T) {
 	}
 }
 
+func TestElementAtCanBeRepeatedWithoutMutatingSource(t *testing.T) {
+	source := []int{1, 2, 3}
+	predicateCalls := 0
+	query := gophinq.From(source).Where(func(int) bool {
+		predicateCalls++
+		return true
+	})
+
+	for range 2 {
+		if got, ok := query.ElementAt(1); got != 2 || !ok {
+			t.Fatalf("ElementAt(1) = (%d, %t), want (2, true)", got, ok)
+		}
+	}
+	if predicateCalls != 4 {
+		t.Errorf("predicate called %d times across two enumerations, want 4", predicateCalls)
+	}
+	if source[0] != 1 || source[1] != 2 || source[2] != 3 {
+		t.Errorf("source after ElementAt() = %v, want [1 2 3]", source)
+	}
+}
+
 var (
-	firstBenchmarkValue  int
-	firstBenchmarkOK     bool
-	lastBenchmarkValue   int
-	lastBenchmarkOK      bool
-	singleBenchmarkValue int
-	singleBenchmarkError error
+	firstBenchmarkValue     int
+	firstBenchmarkOK        bool
+	lastBenchmarkValue      int
+	lastBenchmarkOK         bool
+	singleBenchmarkValue    int
+	singleBenchmarkError    error
+	elementAtBenchmarkValue int
+	elementAtBenchmarkOK    bool
 )
 
 func BenchmarkFirst(b *testing.B) {
@@ -377,5 +551,14 @@ func BenchmarkSingle(b *testing.B) {
 
 	for b.Loop() {
 		singleBenchmarkValue, singleBenchmarkError = query.Single()
+	}
+}
+
+func BenchmarkElementAt(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	b.ReportAllocs()
+
+	for b.Loop() {
+		elementAtBenchmarkValue, elementAtBenchmarkOK = query.ElementAt(512)
 	}
 }

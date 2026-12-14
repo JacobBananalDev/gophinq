@@ -70,3 +70,30 @@ func (q Query[T]) Single() (T, error) {
 	}
 	return result, nil
 }
+
+// ElementAt returns the element at the zero-based index and true, or the zero
+// value and false if the index is negative or outside q. It stops enumeration
+// once the element is found.
+func (q Query[T]) ElementAt(index int) (T, bool) {
+	var zero T
+	if index < 0 || q.seq == nil {
+		return zero, false
+	}
+
+	var result T
+	position := 0
+	found := false
+	q.seq(func(value T) bool {
+		if position == index {
+			result = value
+			found = true
+			return false
+		}
+		position++
+		return true
+	})
+	if !found {
+		return zero, false
+	}
+	return result, true
+}

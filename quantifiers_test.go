@@ -24,6 +24,12 @@ func ExampleQuery_All() {
 	// Output: true
 }
 
+func ExampleQuery_Contains() {
+	query := gophinq.From([]string{"Ada", "Grace"})
+	fmt.Println(query.Contains("Grace", func(a, b string) bool { return a == b }))
+	// Output: true
+}
+
 func TestAny(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -207,6 +213,129 @@ func TestAllCanBeRepeatedWithoutMutatingSource(t *testing.T) {
 	}
 }
 
+func TestContains(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+		value int
+		want  bool
+	}{
+		{name: "nil source", query: gophinq.From([]int(nil))},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query", query: gophinq.Query[int]{}},
+		{name: "zero-valued match", query: gophinq.From([]int{0}), want: true},
+		{name: "first match", query: gophinq.From([]int{1, 2, 3}), value: 1, want: true},
+		{name: "last match", query: gophinq.From([]int{1, 2, 3}), value: 3, want: true},
+		{name: "no match", query: gophinq.From([]int{1, 2, 3}), value: 4},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.query.Contains(tt.value, func(a, b int) bool { return a == b })
+			if got != tt.want {
+				t.Errorf("Contains() = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestContainsPanicsImmediatelyOnNilEquality(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nonempty", query: gophinq.From([]int{1})},
+		{name: "empty", query: gophinq.From([]int{})},
+		{name: "zero-value query", query: gophinq.Query[int]{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("Contains(0, nil) did not panic")
+				}
+			}()
+			tt.query.Contains(0, nil)
+		})
+	}
+}
+
+func TestContainsWithCustomNonComparableType(t *testing.T) {
+	type record struct {
+		values []int
+	}
+	query := gophinq.From([]record{{values: []int{1}}, {values: []int{2, 3}}})
+	equal := func(a, b record) bool { return slices.Equal(a.values, b.values) }
+
+	if !query.Contains(record{values: []int{2, 3}}, equal) {
+		t.Error("Contains() = false, want true")
+	}
+	if query.Contains(record{values: []int{3, 2}}, equal) {
+		t.Error("Contains() = true, want false")
+	}
+}
+
+func TestContainsPassesElementFirst(t *testing.T) {
+	query := gophinq.From([]int{1})
+	if !query.Contains(2, func(element, value int) bool { return element < value }) {
+		t.Error("Contains() = false, want true")
+	}
+}
+
+func TestContainsComposesAndStopsEarly(t *testing.T) {
+	tests := []struct {
+		name      string
+		target    string
+		want      bool
+		wantCalls int
+	}{
+		{name: "match", target: "3", want: true, wantCalls: 2},
+		{name: "no match", target: "5", wantCalls: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			query := gophinq.From([][]int{{1, 2}, {3, 4}}).
+				SelectMany(func(values []int) []int { return values }).
+				Where(func(value int) bool { return value > 1 }).
+				Select(strconv.Itoa)
+			got := query.Contains(tt.target, func(element, value string) bool {
+				calls++
+				return element == value
+			})
+			if got != tt.want {
+				t.Errorf("Contains() = %t, want %t", got, tt.want)
+			}
+			if calls != tt.wantCalls {
+				t.Errorf("equality function called %d times, want %d", calls, tt.wantCalls)
+			}
+		})
+	}
+}
+
+func TestContainsCanBeRepeatedWithoutMutatingSource(t *testing.T) {
+	source := []int{1, 2, 3}
+	original := slices.Clone(source)
+	calls := 0
+	query := gophinq.From(source)
+	equal := func(a, b int) bool {
+		calls++
+		return a == b
+	}
+
+	for range 2 {
+		if !query.Contains(2, equal) {
+			t.Fatal("Contains() = false, want true")
+		}
+	}
+	if calls != 4 {
+		t.Errorf("equality function called %d times, want 4", calls)
+	}
+	if !slices.Equal(source, original) {
+		t.Errorf("source after Contains() = %v, want %v", source, original)
+	}
+}
+
 var anyBenchmarkResult bool
 
 func BenchmarkAny(b *testing.B) {
@@ -227,5 +356,17 @@ func BenchmarkAll(b *testing.B) {
 
 	for b.Loop() {
 		allBenchmarkResult = query.All(predicate)
+	}
+}
+
+var containsBenchmarkResult bool
+
+func BenchmarkContains(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	equal := func(a, b int) bool { return a == b }
+	b.ReportAllocs()
+
+	for b.Loop() {
+		containsBenchmarkResult = query.Contains(1, equal)
 	}
 }

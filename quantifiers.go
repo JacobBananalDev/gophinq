@@ -39,3 +39,27 @@ func (q Query[T]) All(predicate func(T) bool) bool {
 	})
 	return all
 }
+
+// Contains reports whether q yields an element for which equal(element, value)
+// returns true. It stops enumeration at the first match and returns false for
+// an empty or zero-value query. A nil equal function causes Contains to panic
+// immediately.
+func (q Query[T]) Contains(value T, equal func(T, T) bool) bool {
+	if equal == nil {
+		panic("gophinq: Contains called with nil equality function")
+	}
+
+	if q.seq == nil {
+		return false
+	}
+
+	found := false
+	q.seq(func(element T) bool {
+		if equal(element, value) {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}

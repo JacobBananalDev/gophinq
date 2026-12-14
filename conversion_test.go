@@ -67,3 +67,14 @@ func TestToSliceRepeatedCallsReturnIndependentSlices(t *testing.T) {
 		t.Errorf("source changed after modifying result: got %d, want 1", source[0])
 	}
 }
+
+var sliceSink []int
+
+func BenchmarkToSlice(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	b.ReportAllocs()
+
+	for b.Loop() {
+		sliceSink = query.ToSlice()
+	}
+}

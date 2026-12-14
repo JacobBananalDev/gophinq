@@ -21,3 +21,14 @@ func TestFromObservesSourceChangesAcrossEnumerations(t *testing.T) {
 		t.Errorf("second ToSlice() = %v, want %v", got, want)
 	}
 }
+
+var querySink gophinq.Query[int]
+
+func BenchmarkFrom(b *testing.B) {
+	source := make([]int, 1024)
+	b.ReportAllocs()
+
+	for b.Loop() {
+		querySink = gophinq.From(source)
+	}
+}

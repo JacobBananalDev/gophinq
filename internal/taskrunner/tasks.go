@@ -50,6 +50,26 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 			maxArgs:    -1,
 		},
 		{
+			name:        "race",
+			description: "Run tests with race detection",
+			program:     "go",
+			args: func(args []string) []string {
+				return append([]string{"test", "-race", "./..."}, args...)
+			},
+			repository: true,
+			maxArgs:    -1,
+		},
+		{
+			name:        "bench",
+			description: "Run benchmarks separately with allocation reporting",
+			program:     "go",
+			args: func(args []string) []string {
+				return append([]string{"test", "./...", "-run", "^$", "-bench=.", "-benchmem"}, args...)
+			},
+			repository: true,
+			maxArgs:    -1,
+		},
+		{
 			name:        "vet",
 			description: "Vet all packages",
 			program:     "go",

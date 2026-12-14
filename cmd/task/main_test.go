@@ -66,7 +66,7 @@ func TestCLI(t *testing.T) {
 				t.Errorf("stderr = %q, want %q", stderr.String(), tt.wantStderr)
 			}
 			if tt.wantTasks {
-				for _, name := range []string{"build", "fmt", "fmt-check", "test", "version", "vet", "verify"} {
+				for _, name := range []string{"bench", "build", "fmt", "fmt-check", "race", "test", "version", "vet", "verify"} {
 					if !strings.Contains(stdout.String(), "  "+name+"\t") {
 						t.Errorf("help does not list task %q: %q", name, stdout.String())
 					}

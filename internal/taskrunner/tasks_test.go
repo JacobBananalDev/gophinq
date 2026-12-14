@@ -24,7 +24,7 @@ func TestDevelopmentTasks(t *testing.T) {
 	for name, content := range map[string]string{
 		"go.mod":          "module example.com/fixture\n\ngo 1.22\n",
 		"fixture.go":      "package fixture\nfunc Value() int { return 1 }\n",
-		"fixture_test.go": "package fixture\nimport \"testing\"\nfunc TestValue(t *testing.T) {}\nfunc TestFailure(t *testing.T) { t.Fatal(\"intentional failure\") }\n",
+		"fixture_test.go": "package fixture\nimport \"testing\"\nfunc TestValue(t *testing.T) {}\nfunc TestFailure(t *testing.T) { t.Fatal(\"intentional failure\") }\nfunc BenchmarkValue(b *testing.B) { for i := 0; i < b.N; i++ { Value() } }\n",
 	} {
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
@@ -89,6 +89,26 @@ func TestDevelopmentTasks(t *testing.T) {
 	if !strings.Contains(stdout.String(), "example.com/fixture") {
 		t.Errorf("test output = %q, want fixture package", stdout.String())
 	}
+	stdout.Reset()
+	stderr.Reset()
+
+	if err := runner.Run([]string{"bench", "-benchtime=1x"}); err != nil {
+		t.Fatalf("bench with forwarded arguments: %v; stdout: %s; stderr: %s", err, &stdout, &stderr)
+	}
+	if !strings.Contains(stdout.String(), "BenchmarkValue") || !strings.Contains(stdout.String(), "B/op") {
+		t.Errorf("benchmark output = %q, want benchmark and allocation results", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	t.Run("race requires supported environment", func(t *testing.T) {
+		t.Setenv("CGO_ENABLED", "0")
+		err := runner.Run([]string{"race", "-run", "^TestValue$"})
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) || stderr.Len() == 0 {
+			t.Errorf("race without cgo: error = %v; stderr = %q", err, stderr.String())
+		}
+	})
 	stdout.Reset()
 	stderr.Reset()
 

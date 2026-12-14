@@ -27,9 +27,9 @@ behavior, and idiomatic APIs.
 
 ## Project Status
 
-> 🚧 **Early development:** The unreleased core query API provides `From`,
-> `Where`, `Select`, `SelectMany`, and `ToSlice`. Additional query operators
-> and utility APIs remain planned.
+> 🚧 **Early development:** The implemented core API provides lazy query
+> construction and composition, slice materialization, and element retrieval.
+> Additional query operators and utility APIs remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
 and [release milestones](https://github.com/JacobBananalDev/gophinq/milestones)
@@ -37,6 +37,74 @@ for current plans and progress.
 
 Native Linux, macOS, and Windows development is intended; compatibility on
 each platform is verified only when that platform is tested.
+
+---
+
+## API Overview
+
+The following operations are implemented:
+
+| Operation | Signature | Behavior |
+|---|---|---|
+| `From` | `From[T](source []T) Query[T]` | Creates a lazy query over a slice. |
+| `Where` | `Where(predicate func(T) bool) Query[T]` | Lazily keeps values matching the predicate. |
+| `Select` | `Select[U](selector func(T) U) Query[U]` | Lazily projects each value. |
+| `SelectMany` | `SelectMany[U](selector func(T) []U) Query[U]` | Lazily flattens selected slices. |
+| `First` | `First() (T, bool)` | Retrieves the first value; stops after a match. |
+| `Last` | `Last() (T, bool)` | Retrieves the last value; consumes the sequence. |
+| `Single` | `Single() (T, error)` | Requires exactly one value; returns `ErrNoElements` or `ErrMultipleElements` otherwise. |
+| `ElementAt` | `ElementAt(index int) (T, bool)` | Retrieves a zero-based index; returns false for negative or out-of-range indexes. |
+| `ToSlice` | `ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
+
+Sorting, aggregation, numeric and string utilities, grouping, and joining are
+potential future enhancements, not currently implemented. See the
+[roadmap](docs/roadmap.md) for project status.
+
+## Usage Examples
+
+Individual element operations return a boolean indicating whether a value was
+found, except `Single`, which returns an error when the query does not contain
+exactly one value:
+
+```go
+package main
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/JacobBananalDev/gophinq"
+)
+
+func main() {
+	values := gophinq.From([]int{1, 2, 3, 4})
+	first, firstOK := values.First()
+	last, lastOK := values.Last()
+	third, thirdOK := values.ElementAt(2)
+	one, err := gophinq.From([]int{42}).Single()
+	fmt.Println(first, firstOK, last, lastOK, third, thirdOK, one, err)
+
+	result := gophinq.From([][]int{{1, 2}, {3, 4}}).
+		SelectMany(func(values []int) []int { return values }).
+		Where(func(value int) bool { return value%2 == 0 }).
+		Select(strconv.Itoa).
+		ToSlice()
+	fmt.Println(result)
+}
+```
+
+Output:
+
+```text
+1 true 4 true 3 true 42 <nil>
+[2 4]
+```
+
+Run the allocation-reporting benchmarks with:
+
+```sh
+go test -run '^$' -bench . -benchmem ./...
+```
 
 ---
 

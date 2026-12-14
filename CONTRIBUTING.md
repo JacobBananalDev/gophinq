@@ -3,63 +3,86 @@
 Thank you for helping build an expressive, type-safe Go library. Contributions
 to code, documentation, tests, and design discussions are welcome.
 
-> **Project status:** gophinq is in its foundation stage. Library functionality,
-> Docker development, and CI are planned but not yet implemented.
+> The repository foundation is complete. Library functionality has not yet
+> been implemented. Please also follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Get Started
+## Prerequisites
 
-1. Install [Go](https://go.dev/dl/) 1.27.5 or later.
-2. Clone the repository and open its root directory.
-3. Check your Go version:
+- [Go](https://go.dev/dl/) 1.27.5 or later, as specified in `go.mod`.
+- [Git](https://git-scm.com/).
 
-   ```sh
-   go version
-   ```
+Native Go development is intended for Linux, macOS, and Windows. This is a
+compatibility goal, not a claim that every platform has been tested. GitHub
+Copilot is optional.
 
-Native development is supported on Linux, macOS, and Windows. Docker is not
-required; an optional Docker Compose workflow is planned.
+## Find or Discuss Work
 
-Read the [roadmap](docs/roadmap.md) and
-[architecture](docs/architecture.md) before proposing a change. For substantial
-changes, discuss the approach before investing in an implementation.
+Browse [GitHub Issues](https://github.com/JacobBananalDev/gophinq/issues) and
+[GitHub Milestones](https://github.com/JacobBananalDev/gophinq/milestones) for
+current work. Issues are the source of truth for implementation requirements
+and acceptance criteria. If your idea is not covered by an issue, open one to
+discuss its scope and acceptance criteria before starting substantial work.
+Associate issues with a milestone when appropriate.
 
 ## Make a Change
 
-- Keep changes focused and consistent with the project's scope.
-- Prefer idiomatic Go, compile-time type safety, and non-mutating behavior.
-- Preserve zero external runtime dependencies and cross-platform support.
-- Format Go code with `gofmt` and follow the repository's editor configuration.
-- Document exported APIs and include practical examples where appropriate.
-- Add focused tests for new or changed behavior, including empty inputs, nil
-  values, and boundary cases where applicable. Prefer table-driven tests.
-- Add benchmarks for performance-sensitive operations; do not invent results.
+If you do not have write access, fork the repository on GitHub and clone your
+fork. Keep your local `main` branch synchronized with the repository's `main`.
+Contributors with write access should update their clone from `origin`.
+
+Start each feature branch from an up-to-date `main` branch, using:
+
+`<type>/gh-<issue-number>/<short-description>`
+
+For example:
+
+```sh
+git switch main
+git pull --ff-only origin main
+git switch -c feature/gh-42/add-filtering
+```
+
+For a fork, configure the original repository as `upstream` and pull from
+`upstream main` instead of `origin main`.
+
+Keep changes focused and use small, atomic
+[Conventional Commits](https://www.conventionalcommits.org/), for example:
+
+```text
+feat: add collection filtering
+```
+
+Add tests or documentation appropriate to the change.
 
 ## Validate
 
-The repository does not yet contain Go packages, so package build and test
-commands are not currently applicable. Once packages exist, run the checks
-relevant to your change from the repository root:
+Run validation appropriate to the changed files. Format Go code with `gofmt`.
+When Go packages are present and relevant, use applicable native commands:
 
 ```sh
+gofmt -l .
 go build ./...
 go test ./...
 go vet ./...
 go test -race ./...
-go test -bench=. ./...
+go test -bench=. -benchmem ./...
 ```
 
-Run race tests only on supported configurations with the required toolchain.
-Report any checks you could not run, including the platform and reason.
-For documentation-only changes, run any applicable documentation checks.
+Race detection can require CGO and a compatible C compiler for the target
+platform. Run race detection and benchmarks only when relevant and supported.
+The repository currently has no Go packages, so package-level build, test, vet,
+race, and benchmark validation is not applicable. For documentation-only
+changes, check changed Markdown links and run `git diff --check` instead of
+unnecessary package commands. Report checks that could not be run and any
+platform limitations.
 
 ## Submit a Pull Request
 
-1. Review your changes and keep commits focused.
-2. Use concise [Conventional Commit](https://www.conventionalcommits.org/)
-   messages, such as `docs: clarify contribution guidelines`.
-3. Describe the motivation, approach, and relevant issue or task.
-4. List the checks you ran and identify any limitations or follow-up work.
-5. Respond constructively to review feedback.
+- Describe the motivation and approach, and summarize the changes.
+- List validation performed and note limitations or untested platforms.
+- Reference the corresponding issue using a closing keyword when appropriate,
+  for example `Closes #42`.
+- Respond constructively to review feedback.
 
 ## Security
 

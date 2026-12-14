@@ -1,6 +1,7 @@
 package gophinq_test
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"testing"
@@ -18,6 +19,12 @@ func ExampleQuery_Last() {
 	value, ok := gophinq.From([]int{1, 2, 3}).Last()
 	fmt.Println(value, ok)
 	// Output: 3 true
+}
+
+func ExampleQuery_Single() {
+	value, err := gophinq.From([]int{42}).Single()
+	fmt.Println(value, err)
+	// Output: 42 <nil>
 }
 
 func TestFirst(t *testing.T) {
@@ -60,6 +67,66 @@ func TestFirst(t *testing.T) {
 				t.Errorf("First() = (%d, %t), want (%d, %t)", got, ok, tt.want, tt.wantOK)
 			}
 		})
+	}
+}
+
+func TestSingle(t *testing.T) {
+	tests := []struct {
+		name    string
+		query   gophinq.Query[int]
+		want    int
+		wantErr error
+	}{
+		{
+			name:  "single value",
+			query: gophinq.From([]int{42}),
+			want:  42,
+		},
+		{
+			name:  "zero-valued single element",
+			query: gophinq.From([]int{0}),
+		},
+		{
+			name:    "nil source",
+			query:   gophinq.From([]int(nil)),
+			wantErr: gophinq.ErrNoElements,
+		},
+		{
+			name:    "empty source",
+			query:   gophinq.From([]int{}),
+			wantErr: gophinq.ErrNoElements,
+		},
+		{
+			name:    "zero-value query",
+			query:   gophinq.Query[int]{},
+			wantErr: gophinq.ErrNoElements,
+		},
+		{
+			name:    "multiple elements",
+			query:   gophinq.From([]int{1, 2, 3}),
+			wantErr: gophinq.ErrMultipleElements,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.query.Single()
+			if got != tt.want || !errors.Is(err, tt.wantErr) {
+				t.Errorf("Single() = (%d, %v), want (%d, %v)", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestSingleWithCustomType(t *testing.T) {
+	type record struct {
+		name string
+	}
+
+	want := record{name: "Ada"}
+	got, err := gophinq.From([]record{want}).Single()
+	if err != nil || got != want {
+		t.Errorf("Single() = (%v, %v), want (%v, nil)", got, err, want)
 	}
 }
 
@@ -115,6 +182,22 @@ func TestLastWithCustomType(t *testing.T) {
 	got, ok := gophinq.From([]record{{name: "Ada"}, want}).Last()
 	if !ok || got != want {
 		t.Errorf("Last() = (%v, %t), want (%v, true)", got, ok, want)
+	}
+}
+
+func TestSingleStopsAfterSecondYield(t *testing.T) {
+	predicateCalls := 0
+	query := gophinq.From([]int{1, 2, 3}).Where(func(int) bool {
+		predicateCalls++
+		return true
+	})
+
+	got, err := query.Single()
+	if got != 0 || !errors.Is(err, gophinq.ErrMultipleElements) {
+		t.Fatalf("Single() = (%d, %v), want (0, %v)", got, err, gophinq.ErrMultipleElements)
+	}
+	if predicateCalls != 2 {
+		t.Errorf("predicate called %d times, want 2", predicateCalls)
 	}
 }
 
@@ -186,6 +269,18 @@ func TestLastComposesWithWhereSelectAndSelectMany(t *testing.T) {
 	}
 }
 
+func TestSingleComposesWithWhereSelectAndSelectMany(t *testing.T) {
+	query := gophinq.From([][]int{{1, 2}, {3}}).
+		SelectMany(func(values []int) []int { return values }).
+		Where(func(value int) bool { return value == 2 }).
+		Select(strconv.Itoa)
+
+	got, err := query.Single()
+	if got != "2" || err != nil {
+		t.Errorf("Single() = (%q, %v), want (%q, nil)", got, err, "2")
+	}
+}
+
 func TestFirstCanBeRepeatedWithoutMutatingSource(t *testing.T) {
 	source := []int{1, 2, 3}
 	predicateCalls := 0
@@ -228,11 +323,34 @@ func TestLastCanBeRepeatedWithoutMutatingSource(t *testing.T) {
 	}
 }
 
+func TestSingleCanBeRepeatedWithoutMutatingSource(t *testing.T) {
+	source := []int{42}
+	predicateCalls := 0
+	query := gophinq.From(source).Where(func(int) bool {
+		predicateCalls++
+		return true
+	})
+
+	for range 2 {
+		if got, err := query.Single(); got != 42 || err != nil {
+			t.Fatalf("Single() = (%d, %v), want (42, nil)", got, err)
+		}
+	}
+	if predicateCalls != 2 {
+		t.Errorf("predicate called %d times across two enumerations, want 2", predicateCalls)
+	}
+	if source[0] != 42 {
+		t.Errorf("source after Single() = %v, want [42]", source)
+	}
+}
+
 var (
-	firstBenchmarkValue int
-	firstBenchmarkOK    bool
-	lastBenchmarkValue  int
-	lastBenchmarkOK     bool
+	firstBenchmarkValue  int
+	firstBenchmarkOK     bool
+	lastBenchmarkValue   int
+	lastBenchmarkOK      bool
+	singleBenchmarkValue int
+	singleBenchmarkError error
 )
 
 func BenchmarkFirst(b *testing.B) {
@@ -250,5 +368,14 @@ func BenchmarkLast(b *testing.B) {
 
 	for b.Loop() {
 		lastBenchmarkValue, lastBenchmarkOK = query.Last()
+	}
+}
+
+func BenchmarkSingle(b *testing.B) {
+	query := gophinq.From([]int{42})
+	b.ReportAllocs()
+
+	for b.Loop() {
+		singleBenchmarkValue, singleBenchmarkError = query.Single()
 	}
 }

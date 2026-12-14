@@ -40,3 +40,33 @@ func (q Query[T]) Last() (T, bool) {
 	}
 	return result, true
 }
+
+// Single returns the only element yielded by q and nil, or the zero value and
+// ErrNoElements if q yields no elements. It returns ErrMultipleElements and
+// the zero value if q yields more than one element.
+func (q Query[T]) Single() (T, error) {
+	var zero T
+	if q.seq == nil {
+		return zero, ErrNoElements
+	}
+
+	var result T
+	found := false
+	var err error
+	q.seq(func(value T) bool {
+		if found {
+			err = ErrMultipleElements
+			return false
+		}
+		result = value
+		found = true
+		return true
+	})
+	if err != nil {
+		return zero, err
+	}
+	if !found {
+		return zero, ErrNoElements
+	}
+	return result, nil
+}

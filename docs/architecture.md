@@ -43,8 +43,8 @@ not a claim that every platform has been tested.
 The core query API lives in the root `gophinq` package. Its current public API
 consists of a concrete generic `Query[T]` type with unexported state,
 `From[T any](source []T) Query[T]` for creating a query from a slice, `Where`
-for filtering, `Select` for type-changing projection, and `ToSlice` for
-materializing its results.
+for filtering, `Select` for type-changing projection, `SelectMany` for
+projection and flattening, and `ToSlice` for materializing results.
 
 Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
 `From` binds the source without traversing or copying it, and `ToSlice`
@@ -57,17 +57,22 @@ Elements are copied by value; referenced data within them may still be shared.
 Nil and empty source slices both represent a query with no elements. In keeping
 with that behavior, `ToSlice` returns nil when the query yields no elements.
 The zero value of `Query[T]` is also an empty query. `From` begins a query,
-`Where` and `Select` compose lazy queries, and `ToSlice` is a terminal
-operation. Selectors and predicates run on each enumeration, and nil callbacks
-panic immediately.
+`Where`, `Select`, and `SelectMany` compose lazy queries, and `ToSlice` is a
+terminal operation. Selectors and predicates run on each enumeration, and nil
+callbacks panic immediately. `SelectMany` preserves both source and inner-slice
+order; nil and empty inner slices yield no values.
+
+A possible future iterator-based projection API should treat nil returned
+iterators as empty while still rejecting nil selectors immediately. This is not
+part of the current slice-based `SelectMany` API.
 
 The concrete type provides compile-time type safety while keeping the initial
 abstraction small. Go 1.27 permits methods on concrete types to declare their
 own type parameters, enabling type-changing fluent operations.
 Interface methods cannot declare type parameters, so an interface-based query
 would constrain that design without providing a current requirement. Generic
-methods allow `Select` to return a query with a different element type while
-preserving fluent chaining. Additional operators remain planned.
+methods allow `Select` and `SelectMany` to return queries with different element
+types while preserving fluent chaining. Additional operators remain planned.
 
 Storing the slice directly would be simpler for slice-only queries and could
 avoid iterator-function overhead. The `iter.Seq` representation instead

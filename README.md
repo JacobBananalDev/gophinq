@@ -28,8 +28,8 @@ behavior, and idiomatic APIs.
 ## Project Status
 
 > 🚧 **Early development:** The unreleased core query API provides `From`,
-> `Where`, `Select`, and `ToSlice`. Additional query operators and utility APIs
-> remain planned.
+> `Where`, `Select`, `SelectMany`, and `ToSlice`. Additional query operators
+> and utility APIs remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
 and [release milestones](https://github.com/JacobBananalDev/gophinq/milestones)

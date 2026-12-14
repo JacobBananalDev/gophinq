@@ -1,6 +1,8 @@
 package taskrunner
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,19 +15,23 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 	tasks := []struct {
 		name        string
 		description string
+		program     string
 		args        func([]string) []string
 		repository  bool
 		maxArgs     int
+		checkFormat bool
 	}{
 		{
 			name:        "version",
 			description: "Show the Go version",
+			program:     "go",
 			args:        func(args []string) []string { return append([]string{"version"}, args...) },
 			maxArgs:     -1,
 		},
 		{
 			name:        "build",
 			description: "Build all packages",
+			program:     "go",
 			args: func(args []string) []string {
 				command := append([]string{"build"}, args...)
 				return append(command, "./...")
@@ -36,6 +42,7 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 		{
 			name:        "test",
 			description: "Test all packages",
+			program:     "go",
 			args: func(args []string) []string {
 				return append([]string{"test", "./..."}, args...)
 			},
@@ -45,6 +52,7 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 		{
 			name:        "vet",
 			description: "Vet all packages",
+			program:     "go",
 			args: func(args []string) []string {
 				command := append([]string{"vet"}, args...)
 				return append(command, "./...")
@@ -55,8 +63,24 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 		{
 			name:        "verify",
 			description: "Verify module dependencies",
+			program:     "go",
 			args:        func([]string) []string { return []string{"mod", "verify"} },
 			repository:  true,
+		},
+		{
+			name:        "fmt",
+			description: "Format Go files",
+			program:     "gofmt",
+			args:        func([]string) []string { return []string{"-w", "."} },
+			repository:  true,
+		},
+		{
+			name:        "fmt-check",
+			description: "Check Go formatting without modifying files",
+			program:     "gofmt",
+			args:        func([]string) []string { return []string{"-l", "."} },
+			repository:  true,
+			checkFormat: true,
 		},
 	}
 
@@ -75,13 +99,23 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 					}
 				}
 				command := task.args(args)
-				cmd := exec.Command("go", command...)
+				cmd := exec.Command(task.program, command...)
 				cmd.Dir = dir
 				cmd.Stdin = os.Stdin
 				cmd.Stdout = r.out
 				cmd.Stderr = stderr
+				var unformatted bytes.Buffer
+				if task.checkFormat {
+					if r.out == nil {
+						return errors.New("format check output writer is nil")
+					}
+					cmd.Stdout = io.MultiWriter(r.out, &unformatted)
+				}
 				if err := cmd.Run(); err != nil {
-					return fmt.Errorf("run Go command: %w", err)
+					return fmt.Errorf("run %s: %w", task.program, err)
+				}
+				if task.checkFormat && unformatted.Len() != 0 {
+					return errors.New("Go files need formatting; run the fmt task")
 				}
 				return nil
 			},

@@ -124,6 +124,79 @@ func TestDevelopmentTaskOutsideRepository(t *testing.T) {
 	}
 }
 
+func TestFormattingTasks(t *testing.T) {
+	isolateGitEnvironment(t)
+	repo := filepath.Join(t.TempDir(), "repository with spaces")
+	nested := filepath.Join(repo, "nested directory")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "init", "--quiet", repo)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("initialize repository: %v\n%s", err, output)
+	}
+	path := filepath.Join(repo, "unformatted.go")
+	original := []byte("package fixture\nfunc Value() int{return 1}\n")
+	if err := os.WriteFile(path, original, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(nested)
+
+	var stdout, stderr bytes.Buffer
+	runner := New(&stdout)
+	if err := RegisterDevelopmentTasks(runner, &stderr); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runner.Run([]string{"fmt-check"})
+	if err == nil || !strings.Contains(stdout.String(), "unformatted.go") {
+		t.Fatalf("fmt-check: error = %v; stdout = %q", err, stdout.String())
+	}
+	if err := runner.Run([]string{"fmt-check", "-w"}); !errors.Is(err, ErrUsage) {
+		t.Errorf("fmt-check with arguments: error = %v, want usage error", err)
+	}
+	afterCheck, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(afterCheck, original) {
+		t.Errorf("fmt-check changed the source: %q", afterCheck)
+	}
+
+	writeErr := errors.New("output failed")
+	runner.out = errorWriter{err: writeErr}
+	if err := runner.Run([]string{"fmt-check"}); !errors.Is(err, writeErr) {
+		t.Errorf("fmt-check with failing writer: error = %v, want %v", err, writeErr)
+	}
+	runner.out = &stdout
+	stdout.Reset()
+	stderr.Reset()
+
+	if err := runner.Run([]string{"fmt"}); err != nil {
+		t.Fatalf("fmt: %v; stderr: %s", err, &stderr)
+	}
+	formatted, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(formatted, original) {
+		t.Error("fmt did not format the source")
+	}
+	if err := runner.Run([]string{"fmt-check"}); err != nil {
+		t.Fatalf("fmt-check after fmt: %v; stderr: %s", err, &stderr)
+	}
+
+	if err := os.WriteFile(path, []byte("package\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	err = runner.Run([]string{"fmt-check"})
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || stderr.Len() == 0 {
+		t.Errorf("fmt-check with invalid source: error = %v; stderr = %q", err, stderr.String())
+	}
+}
+
 func isolateGitEnvironment(t *testing.T) {
 	t.Helper()
 	for _, entry := range os.Environ() {

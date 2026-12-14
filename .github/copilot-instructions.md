@@ -4,51 +4,87 @@
 
 gophinq is an open-source, type-safe Go library inspired by C# LINQ and .NET utility APIs. It provides expressive, composable collection operations and data transformations while maintaining idiomatic Go practices.
 
+## Development Tracking
+
+- GitHub Issues are the source of truth for implementation requirements and acceptance criteria.
+- GitHub Milestones associate issues with release goals.
+- Pull requests must reference their corresponding GitHub issue using closing keywords when appropriate.
+- Read the current issue before starting implementation.
+- Preserve existing architectural decisions and project standards unrelated to tooling.
+- Prioritize core library functionality over development tooling.
+- Avoid introducing unnecessary development infrastructure. Introduce tooling only when justified by project needs.
+- Do not expand scope beyond the active issue without approval.
+
+## Branch Naming
+
+Use:
+
+`<type>/gh-<issue-number>/<short-description>`
+
+Supported types:
+
+- `feature`
+- `bugfix`
+- `chore`
+- `docs`
+- `refactor`
+- `perf`
+- `test`
+
 ## Development Workflow
 
 - The developer writes implementation code by default.
-- Guide the developer one step at a time and explain design choices.
-- Do not create, modify, or delete files unless explicitly requested.
-- Review and validate developer-written code; identify defects, edge cases, and improvements.
-- Never commit, push, merge, or publish without approval.
+- Explain the objective and rationale before implementation.
+- Identify affected files and recommend an implementation.
+- Do not create, modify, or delete files unless explicitly authorized.
+- Review developer changes and identify correctness, edge-case, performance, idiom, and scope issues.
+- Make small, focused, atomic Conventional Commits.
+- Stage only files relevant to the current implementation step.
+- Wait for the developer to confirm that the current commit is complete before proceeding to the next implementation step.
+- Do not automatically advance to another issue.
+- Never commit, push, merge, close issues, or create pull requests without approval.
+- When implementation is complete, recommend a Conventional Commit message and provide staging commands.
 
 ## Engineering Principles
 
-- Prefer idiomatic Go over direct translations of C#.
+- Prefer idiomatic Go over direct translations of C# APIs.
 - Prefer compile-time type safety and generics where appropriate.
 - Avoid unnecessary reflection, abstractions, and allocations.
 - Maintain zero external runtime dependencies.
 - Prefer non-mutating operations and lazy evaluation where appropriate.
+- Preserve public API compatibility after public releases unless a breaking change is explicitly approved and documented.
 - Document public APIs and their behavior.
-- Verify language features against the selected minimum Go version before designing APIs.
-
-## Cross-Platform Support
-
-- Support Linux, macOS, and native Windows.
-- Support native Go and optional Docker Compose development.
-- Do not require Docker, a particular editor, or a particular shell for native development.
-- Avoid platform-specific runtime dependencies.
+- Verify language features against the minimum Go version before designing APIs.
+- Preserve native Linux, macOS, and Windows support.
 
 ## Testing and Validation
 
 - Use standard Go testing and prefer table-driven tests.
 - Test empty collections, nil values, and boundary conditions.
-- Include benchmarks for performance-sensitive operations.
-- Validate applicable commands: `go build ./...`, `go test ./...`, `go vet ./...`, `go test -race ./...`, and `go test -bench=. ./...`.
-- Use Docker Compose equivalents when requested; run race tests only on supported configurations.
-- Do not claim checks pass unless executed; distinguish untested platforms.
+- Add benchmarks for performance-sensitive operations.
+- Use native Go commands for validation:
 
-## Task Management
+  ```sh
+  gofmt -l .
+  go build ./...
+  go test ./...
+  go vet ./...
+  go test -race ./...
+  go test -bench=. -benchmem ./...
+  ```
 
-- Read the active task in `docs/tasks/` and its acceptance criteria.
-- Do not expand scope without approval.
-- Report incomplete requirements and validation failures.
-- Recommend a commit message when the task is complete.
+- If no Go packages exist, record package-level validation as not applicable.
+- Execute race detection and benchmarks only when applicable and supported by the environment.
+- Do not modify source files during validation without approval.
+- Do not claim checks pass unless executed.
+- Distinguish untested platforms and unavailable tooling.
+- Documentation-only changes require applicable documentation checks rather than package validation.
 
 ## Documentation
 
 - Keep documentation concise and accurate.
 - Include practical examples for exported APIs.
+- Use idiomatic GoDoc comments for exported identifiers.
 - Update documentation when public behavior changes.
 - Distinguish implemented and planned functionality.
 - Do not invent benchmark results or supported features.

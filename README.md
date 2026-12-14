@@ -15,29 +15,23 @@ gophinq aims to bring composable collection operations and useful data transform
 - Provide type-safe APIs and expressive, fluent composition.
 - Favor idiomatic Go and predictable performance.
 - Maintain zero external runtime dependencies.
-- Support native development across Linux, macOS, and Windows.
+- Target native Linux, macOS, and Windows development.
 
 ## Project Status
 
-gophinq is in its foundation stage. Collection queries and utility APIs are
-planned, not implemented. See the [roadmap](docs/roadmap.md) for milestones.
+The repository foundation is complete, but library implementation has not
+started. Collection queries and utility APIs are planned, not available yet.
+See the [roadmap](docs/roadmap.md), [GitHub Issues](https://github.com/JacobBananalDev/gophinq/issues),
+and [GitHub Milestones](https://github.com/JacobBananalDev/gophinq/milestones)
+for project direction and current work.
+
+Native Linux, macOS, and Windows development is intended; compatibility on
+each platform is verified only when that platform is tested.
 
 ## Development
 
-Install [Go](https://go.dev/dl/) 1.27.5 or later, then clone the repository and
-check your toolchain:
-
-```sh
-go version
-```
-
-Go 1.27 supports generic methods on concrete types, and the standard library
-provides `iter.Seq`; both may inform the future query API. Go 1.27.5 is the
-project's chosen minimum toolchain version.
-
-Native development targets Linux, macOS, and Windows. An optional Docker Compose
-workflow is planned; Docker is not required for native development. There are
-no Go packages to build or test yet.
+Initial development requires [Go](https://go.dev/dl/) 1.27.5 or later and
+[Git](https://git-scm.com/). There are no Go packages to build or test yet.
 
 ## Documentation
 

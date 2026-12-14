@@ -1,27 +1,51 @@
 # GitHub Copilot Prompts
 
-## Start a Task
+## Start a GitHub Issue
 
-Read `.github/copilot-instructions.md`, `docs/roadmap.md`, and the specified task. Inspect the current repository and identify existing deliverables. Explain objectives, requirements, and acceptance criteria. Guide me through implementation one step at a time. Do not implement or modify files unless explicitly requested.
+Read `.github/copilot-instructions.md`, the referenced GitHub issue, and relevant project documentation. If no issue number is provided, infer it from the current branch name and verify that it is the associated issue before proceeding.
 
-## Review Implementation
+Summarize the issue objective, requirements, acceptance criteria, affected areas, and milestone. Check the current branch and worktree state. Recommend the appropriate branch name using:
 
-Review my implementation against the active task. Identify correctness issues, edge cases, performance concerns, and deviations from idiomatic Go. Explain recommended improvements without modifying files.
+`<type>/gh-<issue-number>/<short-description>`
 
-## Validate a Task
+Break the implementation into small, independent steps. Before each step, explain its purpose, identify affected files, and recommend an approach. Do not modify files or proceed to another issue without explicit authorization.
 
-Review all acceptance criteria. Execute applicable validation commands. Report passed, failed, incomplete, and untested requirements. Do not mark the task complete without my approval.
+## Review an Implementation
 
-## Complete a Task
+Review the developer's changes against the active GitHub issue and project instructions. Identify correctness issues, edge cases, performance concerns, scope deviations, and conflicts with idiomatic Go or public API compatibility.
 
-Summarize the completed implementation and remaining issues or technical debt. Recommend a conventional commit message and the next task. Do not commit or push changes.
+Explain defects and recommended improvements without modifying files. Do not mark the issue complete or commit changes.
 
-## Start Task 001
+## Validate Changes
 
-Read `.github/copilot-instructions.md`, `docs/roadmap.md`, `docs/copilot-prompts.md`, and `docs/tasks/001-project-foundation.md`.
+Read the active issue's acceptance criteria and identify validation appropriate for the modified files. Use native project commands, including `gofmt -l .` and relevant `go build`, `go test`, `go vet`, race, and benchmark commands.
 
-Inspect the current repository and identify which Task 001 deliverables already exist. Guide me through completing Task 001 one step at a time. I want to write and implement the files myself unless I explicitly ask you to make changes.
+For documentation-only changes, run applicable documentation checks instead of unnecessary package-level checks. Report passed, failed, incomplete, and untested requirements. Record package-level validation as not applicable when no Go packages exist. Do not modify source files or claim checks passed unless they were executed.
 
-Explain each step, its purpose, recommended implementation, and how to validate it. Ensure gophinq supports native Go and optional Docker development across Linux, macOS, and Windows.
+## Complete an Implementation Step
 
-Do not implement Docker, CI/CD, or library functionality yet. Do not modify files, commit, or push without my approval. Begin with the first incomplete requirement.
+Summarize the implemented behavior and remaining work for the current step. Compare the changes with the active issue requirements and report defects or technical debt.
+
+Review the worktree and recommend only the relevant files to stage. Provide a focused Conventional Commit message and the staging commands. Do not stage, commit, push, merge, close issues, or proceed to another step or issue without confirmation.
+
+## Review Issue Acceptance Criteria
+
+Read the GitHub issue and enumerate each acceptance criterion. Inspect the repository and relevant developer changes to determine whether each criterion is complete, incomplete, or untested.
+
+Do not infer completion from implementation claims or documentation alone. Report evidence, validation gaps, and unresolved requirements without changing files or closing the issue.
+
+## Prepare a Pull Request
+
+Summarize the completed issue implementation, motivation, and approach. List validation performed and note limitations or untested platforms.
+
+Prepare a concise pull request title and description that includes `Closes #<issue-number>` when appropriate. Keep the description tied to the issue and describe no out-of-scope changes.
+
+Do not create or update the pull request, commit, push, merge, or close the issue without approval.
+
+## Investigate and Resolve Bugs
+
+Read the active bug issue and establish the expected behavior, actual behavior, and relevant acceptance criteria. If no issue number is provided, infer it from the branch name and verify that it is the associated issue.
+
+Inspect the smallest applicable code surface and identify a reproducible case. Prefer reproducing the defect with a focused regression test before implementing the fix, where practical.
+
+Explain the likely root cause and recommend a focused implementation. Use native Go tests or a temporary diagnostic approach without modifying source files unless explicitly authorized. After approval, add or update focused tests that cover the defect and relevant boundary cases.

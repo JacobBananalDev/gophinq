@@ -40,6 +40,7 @@ func TestCLI(t *testing.T) {
 		{name: "invalid arguments", args: []string{"help", "extra"}, wantExit: 2, wantStderr: `task "help" received 1 arguments`},
 		{name: "verify arguments", args: []string{"verify", "extra"}, wantExit: 2, wantStderr: `task "verify" received 1 arguments`},
 		{name: "format check arguments", args: []string{"fmt-check", "-w"}, wantExit: 2, wantStderr: `task "fmt-check" received 1 arguments`},
+		{name: "check arguments", args: []string{"check", "extra"}, wantExit: 2, wantStderr: `task "check" received 1 arguments`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,7 +67,7 @@ func TestCLI(t *testing.T) {
 				t.Errorf("stderr = %q, want %q", stderr.String(), tt.wantStderr)
 			}
 			if tt.wantTasks {
-				for _, name := range []string{"bench", "build", "coverage", "fmt", "fmt-check", "race", "test", "version", "vet", "verify"} {
+				for _, name := range []string{"bench", "build", "check", "coverage", "fmt", "fmt-check", "race", "test", "version", "vet", "verify"} {
 					if !strings.Contains(stdout.String(), "  "+name+"\t") {
 						t.Errorf("help does not list task %q: %q", name, stdout.String())
 					}

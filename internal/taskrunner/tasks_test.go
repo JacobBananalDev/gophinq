@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -171,6 +172,64 @@ func TestDevelopmentTaskOutsideRepository(t *testing.T) {
 	err := runner.Run([]string{"build"})
 	if err == nil || !strings.Contains(err.Error(), "resolve repository root") || stderr.Len() == 0 {
 		t.Errorf("build outside repository: error = %v; stderr = %q", err, stderr.String())
+	}
+}
+
+func TestCheck(t *testing.T) {
+	tests := []struct {
+		name    string
+		failAt  string
+		wantRun []string
+	}{
+		{name: "success", wantRun: []string{"fmt-check", "build", "test", "vet", "verify"}},
+		{name: "format failure", failAt: "fmt-check", wantRun: []string{"fmt-check"}},
+		{name: "test failure", failAt: "test", wantRun: []string{"fmt-check", "build", "test"}},
+		{name: "verification failure", failAt: "verify", wantRun: []string{"fmt-check", "build", "test", "vet", "verify"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := New(&bytes.Buffer{})
+			if err := RegisterDevelopmentTasks(runner, &bytes.Buffer{}); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"security", "gosec", "vuln"} {
+				if err := runner.Register(Task{
+					Name: name, Description: "Security task",
+					Run: func([]string) error { return nil },
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			failure := errors.New("check failed")
+			var called []string
+			for name, task := range runner.tasks {
+				if name == "check" {
+					continue
+				}
+				task.Run = func([]string) error {
+					called = append(called, name)
+					if name == tt.failAt {
+						return failure
+					}
+					return nil
+				}
+				runner.tasks[name] = task
+			}
+
+			if err := runner.Run([]string{"check", "extra"}); !errors.Is(err, ErrUsage) {
+				t.Errorf("check with arguments: error = %v, want usage error", err)
+			}
+			if len(called) != 0 {
+				t.Fatalf("check with arguments ran tasks: %v", called)
+			}
+			err := runner.Run([]string{"check"})
+			if tt.failAt == "" && err != nil || tt.failAt != "" && !errors.Is(err, failure) {
+				t.Errorf("check error = %v, failure at %q", err, tt.failAt)
+			}
+			if !slices.Equal(called, tt.wantRun) {
+				t.Errorf("check ran %v, want %v", called, tt.wantRun)
+			}
+		})
 	}
 }
 

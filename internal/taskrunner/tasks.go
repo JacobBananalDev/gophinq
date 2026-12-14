@@ -154,6 +154,20 @@ func RegisterDevelopmentTasks(r *Runner, stderr io.Writer) error {
 			return fmt.Errorf("register development task %q: %w", task.name, err)
 		}
 	}
+	if err := r.Register(Task{
+		Name:        "check",
+		Description: "Run standard non-mutating checks",
+		Run: func([]string) error {
+			for _, name := range []string{"fmt-check", "build", "test", "vet", "verify"} {
+				if err := r.Run([]string{name}); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}); err != nil {
+		return fmt.Errorf("register development task %q: %w", "check", err)
+	}
 	return nil
 }
 

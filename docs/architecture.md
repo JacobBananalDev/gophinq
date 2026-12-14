@@ -5,10 +5,10 @@
 gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
 The unreleased core query API implements slice-backed query creation,
-filtering, projection, element retrieval, and materialization. Its nine
-operations are `From`, `Where`, `Select`, `SelectMany`, `First`, `Last`,
-`Single`, `ElementAt`, and `ToSlice`. Additional query operators and utility
-APIs remain planned.
+filtering, projection, element retrieval, quantifiers, and materialization. Its
+twelve operations are `From`, `Where`, `Select`, `SelectMany`, `First`, `Last`,
+`Single`, `ElementAt`, `Any`, `All`, `Contains`, and `ToSlice`. Additional query
+operators and utility APIs remain planned.
 GitHub Issues and Milestones track implementation work; see the
 [roadmap](roadmap.md) for release goals.
 
@@ -44,7 +44,7 @@ not a claim that every platform has been tested.
 
 The core query API lives in the root `gophinq` package. Its current public API
 consists of a concrete generic `Query[T]` type with unexported state and these
-nine operations:
+twelve operations:
 
 - `func From[T any](source []T) Query[T]`
 - `func (q Query[T]) Where(predicate func(T) bool) Query[T]`
@@ -54,6 +54,9 @@ nine operations:
 - `func (q Query[T]) Last() (T, bool)`
 - `func (q Query[T]) Single() (T, error)`
 - `func (q Query[T]) ElementAt(index int) (T, bool)`
+- `func (q Query[T]) Any() bool`
+- `func (q Query[T]) All(predicate func(T) bool) bool`
+- `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool`
 - `func (q Query[T]) ToSlice() []T`
 
 Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
@@ -68,13 +71,14 @@ Nil and empty source slices both represent a query with no elements. In keeping
 with that behavior, `ToSlice` returns nil when the query yields no elements.
 The zero value of `Query[T]` is also an empty query. `From` begins a query,
 `Where`, `Select`, and `SelectMany` compose lazy queries, and `First`, `Last`,
-`Single`, `ElementAt`, and `ToSlice` are terminal operations. `First` returns
-`(T, bool)`, using the zero value and `false` when no element is yielded; the
-boolean distinguishes an absent element from a valid zero-valued element. It
-signals the iterator to stop after the first yielded value and uses constant
-additional space. Selectors and predicates run on each enumeration, and nil
-callbacks panic immediately. `SelectMany` preserves both source and inner-slice
-order; nil and empty inner slices yield no values.
+`Single`, `ElementAt`, `Any`, `All`, `Contains`, and `ToSlice` are terminal
+operations. `First` returns `(T, bool)`, using the zero value and `false` when
+no element is yielded; the boolean distinguishes an absent element from a
+valid zero-valued element. It signals the iterator to stop after the first
+yielded value and uses constant additional space. Selectors and predicates run
+on each enumeration, and nil callbacks panic immediately. `SelectMany`
+preserves both source and inner-slice order; nil and empty inner slices yield
+no values.
 
 The element-retrieval API favors idiomatic Go results over C#-style exceptions:
 `First`, `Last`, and `ElementAt` return `(T, bool)`, while `Single` returns
@@ -88,6 +92,27 @@ not materialize the query: `First` stops at the first result, `Last` traverses
 all values, `Single` stops upon observing a second value, and `ElementAt` stops
 after reaching the requested index. Their constant-space terminal work is
 separate from any upstream processing required to produce yielded values.
+
+The quantifiers also enumerate without materialization and use constant
+auxiliary space, excluding upstream processing and callback costs. `Any` stops
+at the first element; predicate-based checks compose as `Where(predicate).Any()`
+rather than accepting an optional predicate. `All` stops at the first false
+predicate result, and `Contains` stops at the first match. For nil or empty
+source slices and zero-value queries, `Any` and `Contains` return false, while
+`All` returns true. `All` and `Contains` reject nil callbacks immediately,
+including on empty queries.
+
+`Contains` calls its required equality function as `equal(element, value)`.
+This keeps the fluent operation type-safe for all `Query[T any]` element types,
+including slices and structs containing slices, without reflection or implicit
+runtime comparisons. A variadic predicate for `Any` would add runtime argument
+validation; a separate predicate method would expand the API despite existing
+`Where` composition. A standalone `Contains[T comparable]` could use `==` for
+many types but would be less fluent and can still panic when interface values
+contain dynamically non-comparable data. Go's generic methods do not constrain
+the receiver's existing `T` to `comparable`, so they do not solve that problem.
+The equality callback makes comparison semantics explicit; callback behavior
+and costs remain the caller's responsibility.
 
 A possible future iterator-based projection API should treat nil returned
 iterators as empty while still rejecting nil selectors immediately. This is not

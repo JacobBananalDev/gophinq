@@ -1,11 +1,18 @@
 package gophinq_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/JacobBananalDev/gophinq"
 )
+
+func ExampleFrom() {
+	query := gophinq.From([]int{1, 2, 3})
+	fmt.Println(query.ToSlice())
+	// Output: [1 2 3]
+}
 
 func TestFromObservesSourceChangesAcrossEnumerations(t *testing.T) {
 	source := []int{1, 2, 3}

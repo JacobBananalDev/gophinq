@@ -1,0 +1,23 @@
+package gophinq_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/JacobBananalDev/gophinq"
+)
+
+func TestFromObservesSourceChangesAcrossEnumerations(t *testing.T) {
+	source := []int{1, 2, 3}
+	query := gophinq.From(source)
+
+	source[1] = 4
+	if got, want := query.ToSlice(), []int{1, 4, 3}; !slices.Equal(got, want) {
+		t.Errorf("first ToSlice() = %v, want %v", got, want)
+	}
+
+	source[1] = 5
+	if got, want := query.ToSlice(), []int{1, 5, 3}; !slices.Equal(got, want) {
+		t.Errorf("second ToSlice() = %v, want %v", got, want)
+	}
+}

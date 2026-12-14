@@ -5,8 +5,8 @@
 gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
 The unreleased core query API implements slice-backed query creation,
-filtering, projection, and materialization. Additional query operators and
-utility APIs remain planned.
+filtering, projection, first-element retrieval, and materialization. Additional
+query operators and utility APIs remain planned.
 GitHub Issues and Milestones track implementation work; see the
 [roadmap](roadmap.md) for release goals.
 
@@ -44,7 +44,8 @@ The core query API lives in the root `gophinq` package. Its current public API
 consists of a concrete generic `Query[T]` type with unexported state,
 `From[T any](source []T) Query[T]` for creating a query from a slice, `Where`
 for filtering, `Select` for type-changing projection, `SelectMany` for
-projection and flattening, and `ToSlice` for materializing results.
+projection and flattening, `First` for retrieving the first element, and
+`ToSlice` for materializing results.
 
 Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
 `From` binds the source without traversing or copying it, and `ToSlice`
@@ -57,10 +58,27 @@ Elements are copied by value; referenced data within them may still be shared.
 Nil and empty source slices both represent a query with no elements. In keeping
 with that behavior, `ToSlice` returns nil when the query yields no elements.
 The zero value of `Query[T]` is also an empty query. `From` begins a query,
-`Where`, `Select`, and `SelectMany` compose lazy queries, and `ToSlice` is a
-terminal operation. Selectors and predicates run on each enumeration, and nil
-callbacks panic immediately. `SelectMany` preserves both source and inner-slice
-order; nil and empty inner slices yield no values.
+`Where`, `Select`, and `SelectMany` compose lazy queries, and `First` and
+`ToSlice` are terminal operations. `First` returns `(T, bool)`, using the zero
+value and `false` when no element is yielded; the boolean distinguishes an
+absent element from a valid zero-valued element. It signals the iterator to
+stop after the first yielded value and uses constant additional space.
+Selectors and predicates run on each enumeration, and nil callbacks panic
+immediately. `SelectMany` preserves both source and inner-slice order; nil and
+empty inner slices yield no values.
+
+The element-retrieval API favors idiomatic Go results over C#-style exceptions:
+`First`, `Last`, and `ElementAt` return `(T, bool)`, while `Single` returns
+`(T, error)` so empty and multiple-element queries can be distinguished with
+the exported `ErrNoElements` and `ErrMultipleElements` sentinel errors.
+`ElementAt` uses zero-based indexing; negative and out-of-range indices return
+the zero value and `false`. `OrDefault` variants are unnecessary because callers
+can inspect the boolean or supply their own fallback. Predicate variants are
+also omitted because they compose with `Where`. These terminal operations do
+not materialize the query: `First` stops at the first result, `Last` traverses
+all values, `Single` stops upon observing a second value, and `ElementAt` stops
+after reaching the requested index. Their constant-space terminal work is
+separate from any upstream processing required to produce yielded values.
 
 A possible future iterator-based projection API should treat nil returned
 iterators as empty while still rejecting nil selectors immediately. This is not
@@ -88,9 +106,10 @@ and re-enumerates on each `ToSlice` call. Materialization is explicitly eager
 and allocates result storage for non-empty queries.
 
 The standard-library iterator and slice APIs provide the implementation
-building blocks without adding external runtime dependencies. `From` and
-`ToSlice` do not require error returns; error propagation for future operations
-that may fail remains an open design decision.
+building blocks without adding external runtime dependencies. `From`,
+`ToSlice`, and optional retrieval operations do not require error returns.
+`Single` uses sentinel errors because its empty and multiple-element outcomes
+are distinct cardinality failures.
 
 These language capabilities are described in the
 [Go 1.27 release documentation](https://go.dev/doc/go1.27) and the

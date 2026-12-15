@@ -29,7 +29,7 @@ behavior, and idiomatic APIs.
 
 > 🚧 **Early development:** The implemented core API provides lazy query
 > construction and composition, slice materialization, element retrieval, and
-> quantifier operations.
+> quantifier and count operations.
 > Additional query operators and utility APIs remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
@@ -55,13 +55,14 @@ The following operations are implemented:
 | `Last` | `func (q Query[T]) Last() (T, bool)` | Retrieves the last value; consumes the sequence. |
 | `Single` | `func (q Query[T]) Single() (T, error)` | Requires exactly one value; returns `ErrNoElements` or `ErrMultipleElements` otherwise. |
 | `ElementAt` | `func (q Query[T]) ElementAt(index int) (T, bool)` | Retrieves a zero-based index; returns false for negative or out-of-range indexes. |
+| `Count` | `func (q Query[T]) Count() int` | Counts all yielded values without materializing the query; returns zero for an empty query. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, aggregation, numeric and string utilities, grouping, and joining are
-potential future enhancements, not currently implemented. See the
+Sorting, numeric aggregation operations, numeric and string utilities, grouping,
+and joining are potential future enhancements, not currently implemented. See the
 [roadmap](docs/roadmap.md) for project status.
 
 ## Usage Examples

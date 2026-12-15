@@ -5,10 +5,11 @@
 gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
 The unreleased core query API implements slice-backed query creation,
-filtering, projection, element retrieval, quantifiers, and materialization. Its
-twelve operations are `From`, `Where`, `Select`, `SelectMany`, `First`, `Last`,
-`Single`, `ElementAt`, `Any`, `All`, `Contains`, and `ToSlice`. Additional query
-operators and utility APIs remain planned.
+filtering, projection, element retrieval, quantifiers, counting, and
+materialization. Its thirteen operations are `From`, `Where`, `Select`,
+`SelectMany`, `First`, `Last`, `Single`, `ElementAt`, `Count`, `Any`, `All`,
+`Contains`, and `ToSlice`. Additional query operators and utility APIs remain
+planned.
 GitHub Issues and Milestones track implementation work; see the
 [roadmap](roadmap.md) for release goals.
 
@@ -54,6 +55,7 @@ twelve operations:
 - `func (q Query[T]) Last() (T, bool)`
 - `func (q Query[T]) Single() (T, error)`
 - `func (q Query[T]) ElementAt(index int) (T, bool)`
+- `func (q Query[T]) Count() int`
 - `func (q Query[T]) Any() bool`
 - `func (q Query[T]) All(predicate func(T) bool) bool`
 - `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool`
@@ -71,14 +73,16 @@ Nil and empty source slices both represent a query with no elements. In keeping
 with that behavior, `ToSlice` returns nil when the query yields no elements.
 The zero value of `Query[T]` is also an empty query. `From` begins a query,
 `Where`, `Select`, and `SelectMany` compose lazy queries, and `First`, `Last`,
-`Single`, `ElementAt`, `Any`, `All`, `Contains`, and `ToSlice` are terminal
-operations. `First` returns `(T, bool)`, using the zero value and `false` when
-no element is yielded; the boolean distinguishes an absent element from a
-valid zero-valued element. It signals the iterator to stop after the first
-yielded value and uses constant additional space. Selectors and predicates run
-on each enumeration, and nil callbacks panic immediately. `SelectMany`
-preserves both source and inner-slice order; nil and empty inner slices yield
-no values.
+`Single`, `ElementAt`, `Count`, `Any`, `All`, `Contains`, and `ToSlice` are
+terminal operations. `First` returns `(T, bool)`, using the zero value and
+`false` when no element is yielded; the boolean distinguishes an absent element
+from a valid zero-valued element. It signals the iterator to stop after the
+first yielded value and uses constant additional space. `Count` consumes the
+entire sequence, returns zero for an empty query, and uses constant additional
+space without materializing elements; its `int` result follows Go integer
+overflow behavior. Selectors and predicates run on each enumeration, and nil
+callbacks panic immediately. `SelectMany` preserves both source and inner-slice
+order; nil and empty inner slices yield no values.
 
 The element-retrieval API favors idiomatic Go results over C#-style exceptions:
 `First`, `Last`, and `ElementAt` return `(T, bool)`, while `Single` returns

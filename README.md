@@ -29,7 +29,7 @@ behavior, and idiomatic APIs.
 
 > 🚧 **Early development:** The implemented core API provides lazy query
 > construction and composition, slice materialization, element retrieval, and
-> quantifier operations.
+> quantifier and numeric aggregation operations.
 > Additional query operators and utility APIs remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
@@ -55,14 +55,46 @@ The following operations are implemented:
 | `Last` | `func (q Query[T]) Last() (T, bool)` | Retrieves the last value; consumes the sequence. |
 | `Single` | `func (q Query[T]) Single() (T, error)` | Requires exactly one value; returns `ErrNoElements` or `ErrMultipleElements` otherwise. |
 | `ElementAt` | `func (q Query[T]) ElementAt(index int) (T, bool)` | Retrieves a zero-based index; returns false for negative or out-of-range indexes. |
+| `Count` | `func (q Query[T]) Count() int` | Counts all yielded values without materializing the query; returns zero for an empty query. |
+| `Sum` | `func Sum[N Number](q Query[N]) N` | Sums numeric values, returning zero when empty and preserving the numeric type. |
+| `SumBy` | `func (q Query[T]) SumBy[N Number](selector func(T) N) N` | Sums selected numeric values; calls the selector once per yielded value. |
+| `Average` | `func Average[N Number](q Query[N]) (float64, error)` | Returns the arithmetic mean; returns zero and `ErrNoElements` when empty. |
+| `AverageBy` | `func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error)` | Returns the mean of selected numeric values; calls the selector once per yielded value. |
+| `Min` | `func Min[N cmp.Ordered](q Query[N]) (N, bool)` | Returns the smallest ordered value; returns zero and false when empty. |
+| `MinBy` | `func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the smallest key; calls the selector once per yielded value. |
+| `Max` | `func Max[N cmp.Ordered](q Query[N]) (N, bool)` | Returns the largest ordered value; returns zero and false when empty. |
+| `MaxBy` | `func (q Query[T]) MaxBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the largest key; calls the selector once per yielded value. |
+| `Aggregate` | `func (q Query[T]) Aggregate[U any](seed U, accumulator func(U, T) U) U` | Folds values in order; returns the seed for an empty query. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, aggregation, numeric and string utilities, grouping, and joining are
-potential future enhancements, not currently implemented. See the
-[roadmap](docs/roadmap.md) for project status.
+Sorting, additional numeric aggregation operations, numeric and string
+utilities, grouping, and joining are potential future enhancements, not
+currently implemented. See the [roadmap](docs/roadmap.md) for project status.
+
+`Number` includes built-in and named integer and floating-point types.
+`Sum` and `SumBy` return zero for empty queries and preserve the numeric result
+type; integer overflow and floating-point precision follow Go arithmetic for
+that type. `SumBy` panics immediately on a nil selector and evaluates a valid
+selector once per yielded value during each enumeration.
+`Average` and `AverageBy` return `float64` and `ErrNoElements` for empty queries.
+Values are converted to `float64` before accumulation; integers above 2^53 may
+lose precision, and floating-point accumulation may round or overflow.
+`AverageBy` panics immediately on a nil selector.
+`Min` and `MinBy` accept ordered values, including strings, and return zero and
+false for empty queries. They use `cmp.Compare` ordering: NaN sorts before
+non-NaN values and compares equal to NaN. `MinBy` preserves the first value on
+equal keys, evaluates its selector once per yielded value, and panics
+immediately on a nil selector.
+`Max` and `MaxBy` use the same ordering and empty behavior; `MaxBy` likewise
+preserves the first value on equal keys and immediately panics on a nil
+selector.
+`Aggregate` returns its seed for empty queries and supports an accumulator
+type different from the source element type. It processes each yielded value
+once per enumeration; nil accumulators panic immediately. The accumulator
+controls overflow, precision, and any allocations it performs.
 
 ## Usage Examples
 
@@ -82,11 +114,25 @@ import (
 
 func main() {
 	values := gophinq.From([]int{1, 2, 3, 4})
+	fmt.Println(values.Count())
 	first, firstOK := values.First()
 	last, lastOK := values.Last()
 	third, thirdOK := values.ElementAt(2)
 	one, err := gophinq.From([]int{42}).Single()
 	fmt.Println(first, firstOK, last, lastOK, third, thirdOK, one, err)
+	fmt.Println(gophinq.Sum(values), values.SumBy(func(value int) int { return value * value }))
+	average, averageErr := gophinq.Average(values)
+	averageBy, averageByErr := values.AverageBy(func(value int) int { return value })
+	fmt.Println(average, averageErr, averageBy, averageByErr)
+	joined := values.Aggregate("", func(accumulator string, value int) string {
+		return accumulator + strconv.Itoa(value)
+	})
+	fmt.Println(joined)
+	minimum, minOK := gophinq.Min(values)
+	minimumBy, minByOK := values.MinBy(func(value int) int { return -value })
+	maximum, maxOK := gophinq.Max(values)
+	maximumBy, maxByOK := values.MaxBy(func(value int) int { return value })
+	fmt.Println(minimum, minOK, minimumBy, minByOK, maximum, maxOK, maximumBy, maxByOK)
 
 	anyLarge := values.Where(func(value int) bool { return value > 3 }).Any()
 	allPositive := values.All(func(value int) bool { return value > 0 })
@@ -105,7 +151,12 @@ func main() {
 Output:
 
 ```text
+4
 1 true 4 true 3 true 42 <nil>
+10 30
+2.5 <nil> 2.5 <nil>
+1234
+1 true 4 true 4 true 4 true
 true true true true
 [2 4]
 ```
@@ -128,10 +179,10 @@ Representative element-operation results from Go 1.27.5 on Linux/amd64
 
 | Benchmark | ns/op | B/op | allocs/op |
 |---|---:|---:|---:|
-| `First` | 54.82 | 48 | 2 |
-| `Last` | 1,078 | 48 | 2 |
-| `Single` | 83.67 | 80 | 3 |
-| `ElementAt` | 814.4 | 65 | 3 |
+| `First` | 54.48 | 48 | 2 |
+| `Last` | 1,017 | 48 | 2 |
+| `Single` | 76.24 | 80 | 3 |
+| `ElementAt` | 1,232 | 65 | 3 |
 
 Representative quantifier results on the same Go version and platform use
 1,024 zero-valued integers. `Any` stops at the first element, `All` checks
@@ -139,9 +190,27 @@ every element, and `Contains` searches unsuccessfully for `1`:
 
 | Benchmark | ns/op | B/op | allocs/op |
 |---|---:|---:|---:|
-| `Any` | 45.46 | 25 | 2 |
-| `All` | 1,968 | 33 | 2 |
-| `Contains` | 2,943 | 49 | 2 |
+| `Any` | 41.42 | 25 | 2 |
+| `All` | 2,350 | 33 | 2 |
+| `Contains` | 3,374 | 49 | 2 |
+
+The aggregation benchmarks use the same increasing query of 1,024 integers
+from 0 through 1,023. `SumBy`, `AverageBy`, `MinBy`, and `MaxBy` use identity
+selectors; `Aggregate` sums with seed zero. Results were measured with Go
+1.27.5 on Linux/amd64 (Intel Core Ultra 7 265H):
+
+| Benchmark | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| `Count` | 1,257 | 32 | 2 |
+| `Sum` | 2,733 | 32 | 2 |
+| `SumBy` | 3,537 | 40 | 2 |
+| `Average` | 4,811 | 48 | 2 |
+| `AverageBy` | 5,058 | 64 | 2 |
+| `Min` | 2,960 | 48 | 2 |
+| `MinBy` | 4,754 | 65 | 3 |
+| `Max` | 2,746 | 48 | 2 |
+| `MaxBy` | 4,498 | 65 | 3 |
+| `Aggregate` | 3,348 | 40 | 2 |
 
 Benchmark results depend on the machine and Go version; run the command above
 to measure your environment.

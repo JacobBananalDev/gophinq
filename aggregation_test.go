@@ -2,6 +2,7 @@ package gophinq_test
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -26,6 +27,20 @@ func ExampleQuery_SumBy() {
 	query := gophinq.From([]int{1, 2, 3})
 	fmt.Println(query.SumBy(func(value int) int { return value * value }))
 	// Output: 14
+}
+
+func ExampleAverage() {
+	average, err := gophinq.Average(gophinq.From([]int{1, 2, 3, 4}))
+	fmt.Println(average, err)
+	// Output: 2.5 <nil>
+}
+
+func ExampleQuery_AverageBy() {
+	average, err := gophinq.From([]int{1, 2, 3}).AverageBy(
+		func(value int) float64 { return float64(value * value) },
+	)
+	fmt.Println(average, err)
+	// Output: 4.666666666666667 <nil>
 }
 
 func TestCount(t *testing.T) {
@@ -195,6 +210,160 @@ func TestSumByPanicsImmediatelyOnNilSelector(t *testing.T) {
 	}
 }
 
+func TestAverage(t *testing.T) {
+	tests := []struct {
+		name    string
+		query   gophinq.Query[int]
+		want    float64
+		wantErr bool
+	}{
+		{name: "nil source", wantErr: true},
+		{name: "empty source", query: gophinq.From([]int{}), wantErr: true},
+		{name: "zero-value query", wantErr: true},
+		{
+			name:    "filtered empty query",
+			query:   gophinq.From([]int{1}).Where(func(int) bool { return false }),
+			wantErr: true,
+		},
+		{name: "one element", query: gophinq.From([]int{5}), want: 5},
+		{name: "fractional average", query: gophinq.From([]int{1, 2}), want: 1.5},
+		{name: "negative values", query: gophinq.From([]int{-2, 1}), want: -0.5},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := gophinq.Average(tt.query)
+			if tt.wantErr {
+				if err != gophinq.ErrNoElements {
+					t.Errorf("Average() error = %v, want %v", err, gophinq.ErrNoElements)
+				}
+				if got != 0 {
+					t.Errorf("Average() = %v, want 0", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Average() error = %v, want nil", err)
+			}
+			if got != tt.want {
+				t.Errorf("Average() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAverageFloat64PrecisionAndOverflow(t *testing.T) {
+	largeInteger := int64(9_007_199_254_740_993)
+	got, err := gophinq.Average(gophinq.From([]int64{largeInteger, largeInteger}))
+	if err != nil {
+		t.Fatalf("Average() error = %v, want nil", err)
+	}
+	if want := float64(largeInteger); got != want {
+		t.Errorf("Average() for large integers = %.0f, want %.0f", got, want)
+	}
+
+	got, err = gophinq.Average(gophinq.From([]float64{math.MaxFloat64, math.MaxFloat64}))
+	if err != nil {
+		t.Fatalf("Average() error = %v, want nil", err)
+	}
+	if !math.IsInf(got, 1) {
+		t.Errorf("Average() after float64 overflow = %v, want +Inf", got)
+	}
+}
+
+func TestAverageBy(t *testing.T) {
+	tests := []struct {
+		name    string
+		query   gophinq.Query[int]
+		want    float64
+		wantErr bool
+	}{
+		{name: "nil source", wantErr: true},
+		{name: "empty source", query: gophinq.From([]int{}), wantErr: true},
+		{name: "zero-value query", wantErr: true},
+		{
+			name:    "filtered empty query",
+			query:   gophinq.From([]int{1}).Where(func(int) bool { return false }),
+			wantErr: true,
+		},
+		{name: "one element", query: gophinq.From([]int{4}), want: 8},
+		{name: "multiple elements", query: gophinq.From([]int{1, 2, 3}), want: 4},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.query.AverageBy(func(value int) int { return value * 2 })
+			if tt.wantErr {
+				if err != gophinq.ErrNoElements {
+					t.Errorf("AverageBy() error = %v, want %v", err, gophinq.ErrNoElements)
+				}
+				if got != 0 {
+					t.Errorf("AverageBy() = %v, want 0", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("AverageBy() error = %v, want nil", err)
+			}
+			if got != tt.want {
+				t.Errorf("AverageBy() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAverageByCallsSelectorOncePerElementOnEachEnumeration(t *testing.T) {
+	type item struct {
+		value int
+	}
+	source := []item{{value: 1}, {value: 2}, {value: 3}}
+	original := slices.Clone(source)
+	calls := 0
+	query := gophinq.From(source)
+
+	selector := func(value item) int64 {
+		calls++
+		return int64(value.value * 10)
+	}
+	for range 2 {
+		got, err := query.AverageBy(selector)
+		if err != nil {
+			t.Fatalf("AverageBy() error = %v, want nil", err)
+		}
+		if got != 20 {
+			t.Errorf("AverageBy() = %v, want 20", got)
+		}
+	}
+	if calls != 2*len(source) {
+		t.Errorf("selector called %d times, want %d", calls, 2*len(source))
+	}
+	if !slices.Equal(source, original) {
+		t.Errorf("source after AverageBy() = %v, want unchanged %v", source, original)
+	}
+}
+
+func TestAverageByPanicsImmediatelyOnNilSelector(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nonempty", query: gophinq.From([]int{1})},
+		{name: "empty", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("AverageBy(nil) did not panic")
+				}
+			}()
+			tt.query.AverageBy[int](nil)
+		})
+	}
+}
+
 var countBenchmarkResult int
 
 func BenchmarkCount(b *testing.B) {
@@ -226,5 +395,28 @@ func BenchmarkSumBy(b *testing.B) {
 
 	for b.Loop() {
 		sumByBenchmarkResult = query.SumBy(selector)
+	}
+}
+
+var averageBenchmarkResult float64
+
+func BenchmarkAverage(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	b.ReportAllocs()
+
+	for b.Loop() {
+		averageBenchmarkResult, _ = gophinq.Average(query)
+	}
+}
+
+var averageByBenchmarkResult float64
+
+func BenchmarkAverageBy(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	selector := func(value int) int { return value + 1 }
+	b.ReportAllocs()
+
+	for b.Loop() {
+		averageByBenchmarkResult, _ = query.AverageBy(selector)
 	}
 }

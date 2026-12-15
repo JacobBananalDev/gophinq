@@ -61,3 +61,52 @@ func (q Query[T]) SumBy[N Number](selector func(T) N) N {
 	})
 	return sum
 }
+
+// Average returns the average of the values yielded by q as a float64. It
+// returns ErrNoElements and zero for an empty or zero-value query. Values are
+// converted to float64 before accumulation, so results may round or overflow
+// according to float64 arithmetic.
+func Average[N Number](q Query[N]) (float64, error) {
+	if q.seq == nil {
+		return 0, ErrNoElements
+	}
+
+	var sum float64
+	count := 0
+	q.seq(func(value N) bool {
+		sum += float64(value)
+		count++
+		return true
+	})
+	if count == 0 {
+		return 0, ErrNoElements
+	}
+	return sum / float64(count), nil
+}
+
+// AverageBy returns the average of selector applied to each value yielded by q
+// as a float64. It returns ErrNoElements and zero for an empty or zero-value
+// query. Values are converted to float64 before accumulation. The selector is
+// evaluated once per yielded value during each enumeration. A nil selector
+// causes AverageBy to panic immediately.
+func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error) {
+	if selector == nil {
+		panic("gophinq: AverageBy called with nil selector")
+	}
+
+	if q.seq == nil {
+		return 0, ErrNoElements
+	}
+
+	var sum float64
+	count := 0
+	q.seq(func(value T) bool {
+		sum += float64(selector(value))
+		count++
+		return true
+	})
+	if count == 0 {
+		return 0, ErrNoElements
+	}
+	return sum / float64(count), nil
+}

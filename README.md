@@ -29,7 +29,7 @@ behavior, and idiomatic APIs.
 
 > 🚧 **Early development:** The implemented core API provides lazy query
 > construction and composition, slice materialization, element retrieval, and
-> quantifier and count operations.
+> quantifier and numeric aggregation operations.
 > Additional query operators and utility APIs remain planned.
 
 Follow the [roadmap](docs/roadmap.md), [open issues](https://github.com/JacobBananalDev/gophinq/issues),
@@ -58,12 +58,14 @@ The following operations are implemented:
 | `Count` | `func (q Query[T]) Count() int` | Counts all yielded values without materializing the query; returns zero for an empty query. |
 | `Sum` | `func Sum[N Number](q Query[N]) N` | Sums numeric values, returning zero when empty and preserving the numeric type. |
 | `SumBy` | `func (q Query[T]) SumBy[N Number](selector func(T) N) N` | Sums selected numeric values; calls the selector once per yielded value. |
+| `Average` | `func Average[N Number](q Query[N]) (float64, error)` | Returns the arithmetic mean; returns zero and `ErrNoElements` when empty. |
+| `AverageBy` | `func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error)` | Returns the mean of selected numeric values; calls the selector once per yielded value. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, additional numeric aggregation operations (`Average`, `Min`, `Max`, and
+Sorting, additional numeric aggregation operations (`Min`, `Max`, and
 `Aggregate`), numeric and string utilities, grouping, and joining are potential
 future enhancements, not currently implemented. See the [roadmap](docs/roadmap.md)
 for project status.
@@ -73,6 +75,10 @@ for project status.
 type; integer overflow and floating-point precision follow Go arithmetic for
 that type. `SumBy` panics immediately on a nil selector and evaluates a valid
 selector once per yielded value during each enumeration.
+`Average` and `AverageBy` return `float64` and `ErrNoElements` for empty queries.
+Values are converted to `float64` before accumulation; integers above 2^53 may
+lose precision, and floating-point accumulation may round or overflow.
+`AverageBy` panics immediately on a nil selector.
 
 ## Usage Examples
 
@@ -98,6 +104,9 @@ func main() {
 	one, err := gophinq.From([]int{42}).Single()
 	fmt.Println(first, firstOK, last, lastOK, third, thirdOK, one, err)
 	fmt.Println(gophinq.Sum(values), values.SumBy(func(value int) int { return value * value }))
+	average, averageErr := gophinq.Average(values)
+	averageBy, averageByErr := values.AverageBy(func(value int) int { return value })
+	fmt.Println(average, averageErr, averageBy, averageByErr)
 
 	anyLarge := values.Where(func(value int) bool { return value > 3 }).Any()
 	allPositive := values.All(func(value int) bool { return value > 0 })
@@ -118,6 +127,7 @@ Output:
 ```text
 1 true 4 true 3 true 42 <nil>
 10 30
+2.5 <nil> 2.5 <nil>
 true true true true
 [2 4]
 ```

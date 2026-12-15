@@ -56,14 +56,23 @@ The following operations are implemented:
 | `Single` | `func (q Query[T]) Single() (T, error)` | Requires exactly one value; returns `ErrNoElements` or `ErrMultipleElements` otherwise. |
 | `ElementAt` | `func (q Query[T]) ElementAt(index int) (T, bool)` | Retrieves a zero-based index; returns false for negative or out-of-range indexes. |
 | `Count` | `func (q Query[T]) Count() int` | Counts all yielded values without materializing the query; returns zero for an empty query. |
+| `Sum` | `func Sum[N Number](q Query[N]) N` | Sums numeric values, returning zero when empty and preserving the numeric type. |
+| `SumBy` | `func (q Query[T]) SumBy[N Number](selector func(T) N) N` | Sums selected numeric values; calls the selector once per yielded value. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, numeric aggregation operations, numeric and string utilities, grouping,
-and joining are potential future enhancements, not currently implemented. See the
-[roadmap](docs/roadmap.md) for project status.
+Sorting, additional numeric aggregation operations (`Average`, `Min`, `Max`, and
+`Aggregate`), numeric and string utilities, grouping, and joining are potential
+future enhancements, not currently implemented. See the [roadmap](docs/roadmap.md)
+for project status.
+
+`Number` includes built-in and named integer and floating-point types.
+`Sum` and `SumBy` return zero for empty queries and preserve the numeric result
+type; integer overflow and floating-point precision follow Go arithmetic for
+that type. `SumBy` panics immediately on a nil selector and evaluates a valid
+selector once per yielded value during each enumeration.
 
 ## Usage Examples
 
@@ -88,6 +97,7 @@ func main() {
 	third, thirdOK := values.ElementAt(2)
 	one, err := gophinq.From([]int{42}).Single()
 	fmt.Println(first, firstOK, last, lastOK, third, thirdOK, one, err)
+	fmt.Println(gophinq.Sum(values), values.SumBy(func(value int) int { return value * value }))
 
 	anyLarge := values.Where(func(value int) bool { return value > 3 }).Any()
 	allPositive := values.All(func(value int) bool { return value > 0 })
@@ -107,6 +117,7 @@ Output:
 
 ```text
 1 true 4 true 3 true 42 <nil>
+10 30
 true true true true
 [2 4]
 ```

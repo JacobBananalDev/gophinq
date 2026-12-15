@@ -45,7 +45,7 @@ The current milestone establishes the library foundation and initial public API.
 
 Future library areas may include:
 
-- Sorting and aggregation operations.
+- Sorting and additional aggregation operations.
 - Numeric utilities.
 - String utilities.
 - Advanced collection operations such as grouping and joining.

@@ -1,5 +1,14 @@
 package gophinq
 
+// Number is the set of integer and floating-point types supported by numeric
+// aggregation operations, including user-defined types with those underlying
+// types.
+type Number interface {
+	~int | ~int8 | ~int16 | ~int32 | ~int64 |
+		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr |
+		~float32 | ~float64
+}
+
 // Count returns the number of elements yielded by q. It consumes the entire
 // sequence without materializing it and returns zero for an empty or zero-value
 // query.
@@ -14,4 +23,41 @@ func (q Query[T]) Count() int {
 		return true
 	})
 	return count
+}
+
+// Sum returns the sum of the values yielded by q. It returns the zero value
+// for an empty or zero-value query. The result preserves N; integer overflow
+// and floating-point precision follow Go arithmetic for N.
+func Sum[N Number](q Query[N]) N {
+	var sum N
+	if q.seq == nil {
+		return sum
+	}
+
+	q.seq(func(value N) bool {
+		sum += value
+		return true
+	})
+	return sum
+}
+
+// SumBy returns the sum of selector applied to each value yielded by q. It
+// returns the zero value for an empty or zero-value query. The selector is
+// evaluated once per yielded value during each enumeration. A nil selector
+// causes SumBy to panic immediately.
+func (q Query[T]) SumBy[N Number](selector func(T) N) N {
+	if selector == nil {
+		panic("gophinq: SumBy called with nil selector")
+	}
+
+	var sum N
+	if q.seq == nil {
+		return sum
+	}
+
+	q.seq(func(value T) bool {
+		sum += selector(value)
+		return true
+	})
+	return sum
 }

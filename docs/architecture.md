@@ -6,10 +6,10 @@ gophinq is a Go library inspired by C# LINQ and .NET utility APIs.
 
 The unreleased core query API implements slice-backed query creation,
 filtering, projection, element retrieval, quantifiers, counting, and
-materialization. Its thirteen operations are `From`, `Where`, `Select`,
-`SelectMany`, `First`, `Last`, `Single`, `ElementAt`, `Count`, `Any`, `All`,
-`Contains`, and `ToSlice`. Additional query operators and utility APIs remain
-planned.
+materialization. Its current query and terminal operations include `From`,
+`Where`, `Select`, `SelectMany`, `First`, `Last`, `Single`, `ElementAt`,
+`Count`, `Sum`, `SumBy`, `Any`, `All`, `Contains`, and `ToSlice`. Additional
+query operators and utility APIs remain planned.
 GitHub Issues and Milestones track implementation work; see the
 [roadmap](roadmap.md) for release goals.
 
@@ -45,7 +45,7 @@ not a claim that every platform has been tested.
 
 The core query API lives in the root `gophinq` package. Its current public API
 consists of a concrete generic `Query[T]` type with unexported state and these
-twelve operations:
+operations:
 
 - `func From[T any](source []T) Query[T]`
 - `func (q Query[T]) Where(predicate func(T) bool) Query[T]`
@@ -56,10 +56,16 @@ twelve operations:
 - `func (q Query[T]) Single() (T, error)`
 - `func (q Query[T]) ElementAt(index int) (T, bool)`
 - `func (q Query[T]) Count() int`
+- `func Sum[N Number](q Query[N]) N`
+- `func (q Query[T]) SumBy[N Number](selector func(T) N) N`
 - `func (q Query[T]) Any() bool`
 - `func (q Query[T]) All(predicate func(T) bool) bool`
 - `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool`
 - `func (q Query[T]) ToSlice() []T`
+
+`Number` includes named and built-in integer and floating-point types. `Sum`
+operates directly on numeric queries; `SumBy` aggregates a numeric selector
+result while retaining its type.
 
 Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
 `From` binds the source without traversing or copying it, and `ToSlice`
@@ -80,9 +86,13 @@ from a valid zero-valued element. It signals the iterator to stop after the
 first yielded value and uses constant additional space. `Count` consumes the
 entire sequence, returns zero for an empty query, and uses constant additional
 space without materializing elements; its `int` result follows Go integer
-overflow behavior. Selectors and predicates run on each enumeration, and nil
-callbacks panic immediately. `SelectMany` preserves both source and inner-slice
-order; nil and empty inner slices yield no values.
+overflow behavior. `Sum` and `SumBy` return the zero value for empty queries,
+stream the sequence once, and use constant additional space. Integer overflow
+and floating-point precision follow Go arithmetic for the preserved numeric
+type. `SumBy` evaluates its selector once per yielded value and panics
+immediately if the selector is nil. Selectors and predicates run on each
+enumeration. `SelectMany` preserves both source and inner-slice order; nil and
+empty inner slices yield no values.
 
 The element-retrieval API favors idiomatic Go results over C#-style exceptions:
 `First`, `Last`, and `ElementAt` return `(T, bool)`, while `Single` returns

@@ -17,6 +17,17 @@ func ExampleQuery_Count() {
 	// 0
 }
 
+func ExampleSum() {
+	fmt.Println(gophinq.Sum(gophinq.From([]int{1, 2, 3, 4})))
+	// Output: 10
+}
+
+func ExampleQuery_SumBy() {
+	query := gophinq.From([]int{1, 2, 3})
+	fmt.Println(query.SumBy(func(value int) int { return value * value }))
+	// Output: 14
+}
+
 func TestCount(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -61,6 +72,129 @@ func TestCountCanBeRepeatedWithoutMutatingSource(t *testing.T) {
 	}
 }
 
+func TestSum(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+		want  int
+	}{
+		{name: "nil source"},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+		{name: "one element", query: gophinq.From([]int{7}), want: 7},
+		{name: "positive and negative", query: gophinq.From([]int{3, -2, 5}), want: 6},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := gophinq.Sum(tt.query); got != tt.want {
+				t.Errorf("Sum() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSumPreservesNamedNumericTypes(t *testing.T) {
+	type namedInt int64
+	type namedFloat float32
+
+	var integerSum namedInt = gophinq.Sum(gophinq.From([]namedInt{2, 3, 5}))
+	if integerSum != 10 {
+		t.Errorf("Sum() = %d, want 10", integerSum)
+	}
+
+	var floatSum namedFloat = gophinq.Sum(gophinq.From([]namedFloat{1.25, 2.5}))
+	if floatSum != 3.75 {
+		t.Errorf("Sum() = %v, want 3.75", floatSum)
+	}
+}
+
+func TestSumIntegerOverflowFollowsGoArithmetic(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	if got, want := gophinq.Sum(gophinq.From([]int{maxInt, 1})), -maxInt-1; got != want {
+		t.Errorf("Sum() with signed overflow = %d, want %d", got, want)
+	}
+
+	maxUint := ^uint(0)
+	if got := gophinq.Sum(gophinq.From([]uint{maxUint, 1})); got != 0 {
+		t.Errorf("Sum() with unsigned overflow = %d, want 0", got)
+	}
+}
+
+func TestSumBy(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+		want  int
+	}{
+		{name: "nil source"},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+		{name: "one element", query: gophinq.From([]int{4}), want: 8},
+		{name: "multiple elements", query: gophinq.From([]int{1, 2, 3}), want: 12},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.query.SumBy(func(value int) int { return value * 2 })
+			if got != tt.want {
+				t.Errorf("SumBy() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSumByPreservesNamedNumericTypeAndCallsSelectorOncePerElement(t *testing.T) {
+	type amount int64
+	type item struct {
+		value int
+	}
+
+	source := []item{{value: 1}, {value: 2}, {value: 3}}
+	original := slices.Clone(source)
+	calls := 0
+	query := gophinq.From(source)
+	selector := func(value item) amount {
+		calls++
+		return amount(value.value * 10)
+	}
+
+	for range 2 {
+		var got amount = query.SumBy(selector)
+		if got != 60 {
+			t.Fatalf("SumBy() = %d, want 60", got)
+		}
+	}
+	if calls != 2*len(source) {
+		t.Errorf("selector called %d times, want %d", calls, 2*len(source))
+	}
+	if !slices.Equal(source, original) {
+		t.Errorf("source after SumBy() = %v, want unchanged %v", source, original)
+	}
+}
+
+func TestSumByPanicsImmediatelyOnNilSelector(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nonempty", query: gophinq.From([]int{1})},
+		{name: "empty", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("SumBy(nil) did not panic")
+				}
+			}()
+			tt.query.SumBy[int](nil)
+		})
+	}
+}
+
 var countBenchmarkResult int
 
 func BenchmarkCount(b *testing.B) {
@@ -69,5 +203,28 @@ func BenchmarkCount(b *testing.B) {
 
 	for b.Loop() {
 		countBenchmarkResult = query.Count()
+	}
+}
+
+var sumBenchmarkResult int
+
+func BenchmarkSum(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	b.ReportAllocs()
+
+	for b.Loop() {
+		sumBenchmarkResult = gophinq.Sum(query)
+	}
+}
+
+var sumByBenchmarkResult int
+
+func BenchmarkSumBy(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	selector := func(value int) int { return value + 1 }
+	b.ReportAllocs()
+
+	for b.Loop() {
+		sumByBenchmarkResult = query.SumBy(selector)
 	}
 }

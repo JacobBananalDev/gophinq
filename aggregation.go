@@ -1,5 +1,7 @@
 package gophinq
 
+import "cmp"
+
 // Number is the set of integer and floating-point types supported by numeric
 // aggregation operations, including user-defined types with those underlying
 // types.
@@ -109,4 +111,52 @@ func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error) {
 		return 0, ErrNoElements
 	}
 	return sum / float64(count), nil
+}
+
+// Min returns the smallest value yielded by q and true, or the zero value and
+// false if q yields no values. Values are ordered using cmp.Compare, which
+// treats NaN as less than non-NaN values and equal to other NaNs.
+func Min[N cmp.Ordered](q Query[N]) (N, bool) {
+	var minimum N
+	found := false
+	if q.seq == nil {
+		return minimum, false
+	}
+
+	q.seq(func(value N) bool {
+		if !found || cmp.Compare(value, minimum) < 0 {
+			minimum = value
+			found = true
+		}
+		return true
+	})
+	return minimum, found
+}
+
+// MinBy returns the first value with the smallest key yielded by selector. It
+// returns the zero value and false if q yields no values. Keys are ordered
+// using cmp.Compare, which treats NaN as less than non-NaN values and equal to
+// other NaNs. A nil selector causes MinBy to panic immediately.
+func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool) {
+	if selector == nil {
+		panic("gophinq: MinBy called with nil selector")
+	}
+
+	var minimum T
+	var minimumKey K
+	found := false
+	if q.seq == nil {
+		return minimum, false
+	}
+
+	q.seq(func(value T) bool {
+		key := selector(value)
+		if !found || cmp.Compare(key, minimumKey) < 0 {
+			minimum = value
+			minimumKey = key
+			found = true
+		}
+		return true
+	})
+	return minimum, found
 }

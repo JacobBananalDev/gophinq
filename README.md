@@ -60,15 +60,17 @@ The following operations are implemented:
 | `SumBy` | `func (q Query[T]) SumBy[N Number](selector func(T) N) N` | Sums selected numeric values; calls the selector once per yielded value. |
 | `Average` | `func Average[N Number](q Query[N]) (float64, error)` | Returns the arithmetic mean; returns zero and `ErrNoElements` when empty. |
 | `AverageBy` | `func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error)` | Returns the mean of selected numeric values; calls the selector once per yielded value. |
+| `Min` | `func Min[N cmp.Ordered](q Query[N]) (N, bool)` | Returns the smallest ordered value; returns zero and false when empty. |
+| `MinBy` | `func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the smallest key; calls the selector once per yielded value. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, additional numeric aggregation operations (`Min`, `Max`, and
-`Aggregate`), numeric and string utilities, grouping, and joining are potential
-future enhancements, not currently implemented. See the [roadmap](docs/roadmap.md)
-for project status.
+Sorting, additional numeric aggregation operations (`Max` and `Aggregate`),
+numeric and string utilities, grouping, and joining are potential future
+enhancements, not currently implemented. See the [roadmap](docs/roadmap.md) for
+project status.
 
 `Number` includes built-in and named integer and floating-point types.
 `Sum` and `SumBy` return zero for empty queries and preserve the numeric result
@@ -79,6 +81,11 @@ selector once per yielded value during each enumeration.
 Values are converted to `float64` before accumulation; integers above 2^53 may
 lose precision, and floating-point accumulation may round or overflow.
 `AverageBy` panics immediately on a nil selector.
+`Min` and `MinBy` accept ordered values, including strings, and return zero and
+false for empty queries. They use `cmp.Compare` ordering: NaN sorts before
+non-NaN values and compares equal to NaN. `MinBy` preserves the first value on
+equal keys, evaluates its selector once per yielded value, and panics
+immediately on a nil selector.
 
 ## Usage Examples
 

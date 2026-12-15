@@ -11,6 +11,17 @@ to code, documentation, tests, and design discussions are welcome.
 - [Go](https://go.dev/dl/) 1.27.5 or later, as specified in `go.mod`.
 - [Git](https://git-scm.com/).
 
+Optionally use the pinned Nix environment described in the
+[development guide](README.md#development):
+
+```sh
+./scripts/shell.sh
+./run.ysh
+```
+
+Nix is optional; manually installed dependencies and native Go commands remain
+supported. On Windows, the Nix environment uses WSL 2.
+
 Native Go development is intended for Linux, macOS, and Windows. This is a
 compatibility goal, not a claim that every platform has been tested. GitHub
 Copilot is optional.

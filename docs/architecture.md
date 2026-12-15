@@ -19,7 +19,7 @@ These requirements describe the project regardless of current implementation:
 - Require Go 1.27.5 or later.
 - Maintain zero external runtime dependencies.
 - Support native Go development on Linux, macOS, and Windows.
-- Use native Go commands as the primary development workflow.
+- Keep native Go commands available alongside the project task runner.
 - Avoid unnecessary development infrastructure or tooling dependencies.
 - Prefer idiomatic Go and compile-time type safety.
 - Favor non-mutating operations and predictable performance.
@@ -179,6 +179,11 @@ The Go task runner lives under `cmd/task` and `internal/taskrunner`, separate
 from the library API. Thin YSH, POSIX shell, and PowerShell wrappers delegate
 to it. Go tool directives pin development scanners without adding runtime
 imports to the library.
+
+An optional Nix flake pins a development shell with Go, YSH, Git, scanners,
+Delve, AWK, and a C compiler. `scripts/shell.sh` launches it; native Go
+development remains available without Nix. Nix tool overrides match the
+versions pinned in `go.mod` and are built with Go 1.27.
 
 Optional repository-managed Git hooks use `cmd/hooks` and the shared internal
 tooling. Pre-commit validates an index snapshot rather than unstaged working

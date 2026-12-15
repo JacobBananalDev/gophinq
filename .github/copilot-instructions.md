@@ -62,6 +62,7 @@ Supported types:
 - Use standard Go testing and prefer table-driven tests.
 - Test empty collections, nil values, and boundary conditions.
 - Add benchmarks for performance-sensitive operations.
+- An optional pinned Nix development environment is available through `./scripts/shell.sh` or `nix develop` from the repository root. Do not install Nix, change its system configuration, or update the flake lock without approval.
 - The primary task entry point is `./run.ysh`; `./run.sh`, `.\run.ps1` (PowerShell 7.3+), and `go run ./cmd/task` are alternatives. Run an entry point without arguments to list tasks.
 - `fmt` modifies files. Use `gofmt -l .` for non-mutating formatting checks; run benchmarks separately.
 - `lint` runs vet and gosec; `vuln` runs govulncheck. Tool versions are pinned in `go.mod`; prepare dependencies explicitly with `go mod download`, never automatically during validation.

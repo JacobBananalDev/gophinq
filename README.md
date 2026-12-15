@@ -163,7 +163,36 @@ See the [architecture](docs/architecture.md) for approved design decisions.
 ## Development
 
 Development requires [Go](https://go.dev/dl/) 1.27.5 or later and
-[Git](https://git-scm.com/). The primary task entry point is `./run.ysh`;
+[Git](https://git-scm.com/). An optional pinned Nix environment provides Go,
+YSH, Git, security tools, Delve, AWK, and a C compiler:
+
+```sh
+./scripts/shell.sh
+./run.ysh
+```
+
+Install Nix using its [official instructions](https://nix.dev/install-nix), or
+run `./scripts/provision-nix.sh` for an explicitly confirmed Nix 2.36.1
+installation on supported platforms.
+Provisioning can make system-wide changes. The launcher does not install Nix;
+entering the shell may download or build pinned Nix packages but does not
+install hooks or download Go modules. As an alternative, run the following
+from the repository root:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-file
+```
+
+Exit the shell with `exit`. Updating Nixpkgs requires explicitly changing the
+revision in `flake.nix` and updating `flake.lock`. Nix is optional when tools
+are installed manually. The Nix environments target Linux, macOS, and WSL 2;
+native Windows users can still use native Go commands. Nixpkgs 26.05 is the
+last release supporting Intel macOS; Nix 2.36 does not support that platform.
+Platform definitions are not evidence of testing on every platform.
+For a Git-backed flake, new flake files must be added to the Git index before
+Nix can see them.
+
+The primary task entry point is `./run.ysh`;
 `./run.sh`, `.\run.ps1` (PowerShell 7.3+), and `go run ./cmd/task` are
 alternatives. `run.ysh` requires [YSH](https://www.oilshell.org/).
 Run an entry point without arguments to list tasks, or use
@@ -183,6 +212,12 @@ pinned in `go.mod` as Go tools. Prepare the dependencies explicitly:
 ```sh
 go mod download
 ```
+
+The Nix environment overrides Nixpkgs 26.05's older gosec, govulncheck, and
+Delve packages to match the versions in `go.mod`, building them with Go 1.27.
+The unmodified gosec 2.26.1 failed to analyze this Go 1.27 project; gosec
+2.30.0 resolves that failure. Both the Nix tool overrides and Go module pins
+must be updated deliberately when changing these versions.
 
 The scanner subprocesses do not download missing modules or toolchains.
 The initial `go run` invocation follows the usual Go environment settings.

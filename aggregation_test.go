@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/JacobBananalDev/gophinq"
@@ -83,6 +84,17 @@ func ExampleQuery_MaxBy() {
 	}).MaxBy(func(value item) int { return value.rank })
 	fmt.Println(maximum.name, ok)
 	// Output: Ada true
+}
+
+func ExampleQuery_Aggregate() {
+	result := gophinq.From([]int{1, 2, 3}).Aggregate(
+		"",
+		func(accumulator string, value int) string {
+			return accumulator + strconv.Itoa(value)
+		},
+	)
+	fmt.Println(result)
+	// Output: 123
 }
 
 func TestCount(t *testing.T) {
@@ -632,6 +644,87 @@ func TestMaxByPanicsImmediatelyOnNilSelector(t *testing.T) {
 	}
 }
 
+func TestAggregateReturnsSeedForEmptyQueries(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nil source", query: gophinq.From([]int(nil))},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+		{
+			name:  "filtered empty query",
+			query: gophinq.From([]int{1}).Where(func(int) bool { return false }),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.query.Aggregate("seed", func(accumulator string, value int) string {
+				return accumulator + strconv.Itoa(value)
+			})
+			if got != "seed" {
+				t.Errorf("Aggregate() = %q, want seed", got)
+			}
+		})
+	}
+}
+
+func TestAggregateSupportsAccumulatorTypeDifferentFromSource(t *testing.T) {
+	query := gophinq.From([]int{1, 2, 3})
+	got := query.Aggregate("", func(accumulator string, value int) string {
+		return accumulator + strconv.Itoa(value)
+	})
+	if got != "123" {
+		t.Errorf("Aggregate() = %q, want 123", got)
+	}
+}
+
+func TestAggregateCallsAccumulatorOncePerElementOnEachEnumeration(t *testing.T) {
+	source := []int{1, 2, 3}
+	original := slices.Clone(source)
+	calls := 0
+	query := gophinq.From(source)
+	accumulator := func(total, value int) int {
+		calls++
+		return total + value
+	}
+
+	for range 2 {
+		if got := query.Aggregate(0, accumulator); got != 6 {
+			t.Errorf("Aggregate() = %d, want 6", got)
+		}
+	}
+	if calls != 2*len(source) {
+		t.Errorf("accumulator called %d times, want %d", calls, 2*len(source))
+	}
+	if !slices.Equal(source, original) {
+		t.Errorf("source after Aggregate() = %v, want unchanged %v", source, original)
+	}
+}
+
+func TestAggregatePanicsImmediatelyOnNilAccumulator(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nonempty", query: gophinq.From([]int{1})},
+		{name: "empty", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("Aggregate(nil) did not panic")
+				}
+			}()
+			tt.query.Aggregate[int](0, nil)
+		})
+	}
+}
+
 var countBenchmarkResult int
 
 func BenchmarkCount(b *testing.B) {
@@ -748,5 +841,17 @@ func BenchmarkMaxBy(b *testing.B) {
 
 	for b.Loop() {
 		maxByBenchmarkResult, _ = query.MaxBy(selector)
+	}
+}
+
+var aggregateBenchmarkResult int
+
+func BenchmarkAggregate(b *testing.B) {
+	query := gophinq.From(make([]int, 1024))
+	accumulator := func(total, value int) int { return total + value }
+	b.ReportAllocs()
+
+	for b.Loop() {
+		aggregateBenchmarkResult = query.Aggregate(0, accumulator)
 	}
 }

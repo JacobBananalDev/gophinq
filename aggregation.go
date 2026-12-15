@@ -214,3 +214,26 @@ func (q Query[T]) MaxBy[K cmp.Ordered](selector func(T) K) (T, bool) {
 	})
 	return maximum, found
 }
+
+// Aggregate folds the values yielded by q into an accumulator starting with
+// seed. It returns seed unchanged for an empty or zero-value query. The
+// accumulator is evaluated once per yielded value during each enumeration;
+// accumulator type U may differ from T. Aggregate consumes q once without
+// materializing it and uses constant auxiliary space, excluding allocations
+// performed by the accumulator. A nil accumulator causes an immediate panic.
+func (q Query[T]) Aggregate[U any](seed U, accumulator func(U, T) U) U {
+	if accumulator == nil {
+		panic("gophinq: Aggregate called with nil accumulator")
+	}
+
+	result := seed
+	if q.seq == nil {
+		return result
+	}
+
+	q.seq(func(value T) bool {
+		result = accumulator(result, value)
+		return true
+	})
+	return result
+}

@@ -64,15 +64,15 @@ The following operations are implemented:
 | `MinBy` | `func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the smallest key; calls the selector once per yielded value. |
 | `Max` | `func Max[N cmp.Ordered](q Query[N]) (N, bool)` | Returns the largest ordered value; returns zero and false when empty. |
 | `MaxBy` | `func (q Query[T]) MaxBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the largest key; calls the selector once per yielded value. |
+| `Aggregate` | `func (q Query[T]) Aggregate[U any](seed U, accumulator func(U, T) U) U` | Folds values in order; returns the seed for an empty query. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, additional numeric aggregation operations (`Aggregate`),
-numeric and string utilities, grouping, and joining are potential future
-enhancements, not currently implemented. See the [roadmap](docs/roadmap.md) for
-project status.
+Sorting, additional numeric aggregation operations, numeric and string
+utilities, grouping, and joining are potential future enhancements, not
+currently implemented. See the [roadmap](docs/roadmap.md) for project status.
 
 `Number` includes built-in and named integer and floating-point types.
 `Sum` and `SumBy` return zero for empty queries and preserve the numeric result
@@ -91,6 +91,10 @@ immediately on a nil selector.
 `Max` and `MaxBy` use the same ordering and empty behavior; `MaxBy` likewise
 preserves the first value on equal keys and immediately panics on a nil
 selector.
+`Aggregate` returns its seed for empty queries and supports an accumulator
+type different from the source element type. It processes each yielded value
+once per enumeration; nil accumulators panic immediately. The accumulator
+controls overflow, precision, and any allocations it performs.
 
 ## Usage Examples
 
@@ -119,6 +123,10 @@ func main() {
 	average, averageErr := gophinq.Average(values)
 	averageBy, averageByErr := values.AverageBy(func(value int) int { return value })
 	fmt.Println(average, averageErr, averageBy, averageByErr)
+	joined := values.Aggregate("", func(accumulator string, value int) string {
+		return accumulator + strconv.Itoa(value)
+	})
+	fmt.Println(joined)
 
 	anyLarge := values.Where(func(value int) bool { return value > 3 }).Any()
 	allPositive := values.All(func(value int) bool { return value > 0 })
@@ -140,6 +148,7 @@ Output:
 1 true 4 true 3 true 42 <nil>
 10 30
 2.5 <nil> 2.5 <nil>
+1234
 true true true true
 [2 4]
 ```

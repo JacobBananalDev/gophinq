@@ -107,8 +107,9 @@ type. `SumBy` evaluates its selector once per yielded value and panics
 immediately if the selector is nil. `Average` and `AverageBy` accumulate
 `float64` conversions and divide by the number of yielded values; integral
 values above 2^53 may lose precision, while floating-point accumulation can
-round or overflow according to IEEE 754. `AverageBy` evaluates its selector
-once per yielded value and panics immediately if it is nil. Selectors and
+round or overflow according to IEEE 754. They traverse once without
+materializing and use constant auxiliary space. `AverageBy` evaluates its
+selector once per yielded value and panics immediately if it is nil. Selectors and
 predicates run on each enumeration. `Min`, `MinBy`, `Max`, and `MaxBy` each
 traverse the sequence once without materializing it and use constant auxiliary
 space. They return the zero value and false for empty queries and use

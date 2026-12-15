@@ -178,6 +178,13 @@ func TestSumPreservesNamedNumericTypes(t *testing.T) {
 	}
 }
 
+func TestSumFloatingPointPrecisionFollowsType(t *testing.T) {
+	const large float32 = 1 << 24
+	if got := gophinq.Sum(gophinq.From([]float32{large, 1})); got != large {
+		t.Errorf("Sum() with float32 rounding = %v, want %v", got, large)
+	}
+}
+
 func TestSumIntegerOverflowFollowsGoArithmetic(t *testing.T) {
 	maxInt := int(^uint(0) >> 1)
 	if got, want := gophinq.Sum(gophinq.From([]int{maxInt, 1})), -maxInt-1; got != want {
@@ -509,6 +516,37 @@ func TestMinByUsesCmpNaNOrdering(t *testing.T) {
 	}
 }
 
+func TestMinByEmptyQueriesReturnZeroAndFalse(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nil source", query: gophinq.From([]int(nil))},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+		{
+			name:  "filtered empty query",
+			query: gophinq.From([]int{1}).Where(func(int) bool { return false }),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			selectorCalls := 0
+			got, ok := tt.query.MinBy(func(value int) int {
+				selectorCalls++
+				return value
+			})
+			if got != 0 || ok {
+				t.Errorf("MinBy() = (%d, %t), want (0, false)", got, ok)
+			}
+			if selectorCalls != 0 {
+				t.Errorf("selector called %d times, want 0", selectorCalls)
+			}
+		})
+	}
+}
+
 func TestMinByPanicsImmediatelyOnNilSelector(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -622,6 +660,37 @@ func TestMaxByUsesCmpNaNOrdering(t *testing.T) {
 	}
 }
 
+func TestMaxByEmptyQueriesReturnZeroAndFalse(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nil source", query: gophinq.From([]int(nil))},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+		{
+			name:  "filtered empty query",
+			query: gophinq.From([]int{1}).Where(func(int) bool { return false }),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			selectorCalls := 0
+			got, ok := tt.query.MaxBy(func(value int) int {
+				selectorCalls++
+				return value
+			})
+			if got != 0 || ok {
+				t.Errorf("MaxBy() = (%d, %t), want (0, false)", got, ok)
+			}
+			if selectorCalls != 0 {
+				t.Errorf("selector called %d times, want 0", selectorCalls)
+			}
+		})
+	}
+}
+
 func TestMaxByPanicsImmediatelyOnNilSelector(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -725,10 +794,18 @@ func TestAggregatePanicsImmediatelyOnNilAccumulator(t *testing.T) {
 	}
 }
 
+func aggregationBenchmarkQuery() gophinq.Query[int] {
+	source := make([]int, 1024)
+	for i := range source {
+		source[i] = i
+	}
+	return gophinq.From(source)
+}
+
 var countBenchmarkResult int
 
 func BenchmarkCount(b *testing.B) {
-	query := gophinq.From(make([]int, 1024))
+	query := aggregationBenchmarkQuery()
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -739,7 +816,7 @@ func BenchmarkCount(b *testing.B) {
 var sumBenchmarkResult int
 
 func BenchmarkSum(b *testing.B) {
-	query := gophinq.From(make([]int, 1024))
+	query := aggregationBenchmarkQuery()
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -750,8 +827,8 @@ func BenchmarkSum(b *testing.B) {
 var sumByBenchmarkResult int
 
 func BenchmarkSumBy(b *testing.B) {
-	query := gophinq.From(make([]int, 1024))
-	selector := func(value int) int { return value + 1 }
+	query := aggregationBenchmarkQuery()
+	selector := func(value int) int { return value }
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -762,7 +839,7 @@ func BenchmarkSumBy(b *testing.B) {
 var averageBenchmarkResult float64
 
 func BenchmarkAverage(b *testing.B) {
-	query := gophinq.From(make([]int, 1024))
+	query := aggregationBenchmarkQuery()
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -773,8 +850,8 @@ func BenchmarkAverage(b *testing.B) {
 var averageByBenchmarkResult float64
 
 func BenchmarkAverageBy(b *testing.B) {
-	query := gophinq.From(make([]int, 1024))
-	selector := func(value int) int { return value + 1 }
+	query := aggregationBenchmarkQuery()
+	selector := func(value int) int { return value }
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -785,11 +862,7 @@ func BenchmarkAverageBy(b *testing.B) {
 var minBenchmarkResult int
 
 func BenchmarkMin(b *testing.B) {
-	source := make([]int, 1024)
-	for i := range source {
-		source[i] = i
-	}
-	query := gophinq.From(source)
+	query := aggregationBenchmarkQuery()
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -800,11 +873,7 @@ func BenchmarkMin(b *testing.B) {
 var minByBenchmarkResult int
 
 func BenchmarkMinBy(b *testing.B) {
-	source := make([]int, 1024)
-	for i := range source {
-		source[i] = i
-	}
-	query := gophinq.From(source)
+	query := aggregationBenchmarkQuery()
 	selector := func(value int) int { return value }
 	b.ReportAllocs()
 
@@ -816,11 +885,7 @@ func BenchmarkMinBy(b *testing.B) {
 var maxBenchmarkResult int
 
 func BenchmarkMax(b *testing.B) {
-	source := make([]int, 1024)
-	for i := range source {
-		source[i] = i
-	}
-	query := gophinq.From(source)
+	query := aggregationBenchmarkQuery()
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -831,11 +896,7 @@ func BenchmarkMax(b *testing.B) {
 var maxByBenchmarkResult int
 
 func BenchmarkMaxBy(b *testing.B) {
-	source := make([]int, 1024)
-	for i := range source {
-		source[i] = i
-	}
-	query := gophinq.From(source)
+	query := aggregationBenchmarkQuery()
 	selector := func(value int) int { return value }
 	b.ReportAllocs()
 
@@ -847,7 +908,7 @@ func BenchmarkMaxBy(b *testing.B) {
 var aggregateBenchmarkResult int
 
 func BenchmarkAggregate(b *testing.B) {
-	query := gophinq.From(make([]int, 1024))
+	query := aggregationBenchmarkQuery()
 	accumulator := func(total, value int) int { return total + value }
 	b.ReportAllocs()
 

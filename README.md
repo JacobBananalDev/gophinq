@@ -114,6 +114,7 @@ import (
 
 func main() {
 	values := gophinq.From([]int{1, 2, 3, 4})
+	fmt.Println(values.Count())
 	first, firstOK := values.First()
 	last, lastOK := values.Last()
 	third, thirdOK := values.ElementAt(2)
@@ -127,6 +128,11 @@ func main() {
 		return accumulator + strconv.Itoa(value)
 	})
 	fmt.Println(joined)
+	minimum, minOK := gophinq.Min(values)
+	minimumBy, minByOK := values.MinBy(func(value int) int { return -value })
+	maximum, maxOK := gophinq.Max(values)
+	maximumBy, maxByOK := values.MaxBy(func(value int) int { return value })
+	fmt.Println(minimum, minOK, minimumBy, minByOK, maximum, maxOK, maximumBy, maxByOK)
 
 	anyLarge := values.Where(func(value int) bool { return value > 3 }).Any()
 	allPositive := values.All(func(value int) bool { return value > 0 })
@@ -145,10 +151,12 @@ func main() {
 Output:
 
 ```text
+4
 1 true 4 true 3 true 42 <nil>
 10 30
 2.5 <nil> 2.5 <nil>
 1234
+1 true 4 true 4 true 4 true
 true true true true
 [2 4]
 ```
@@ -171,10 +179,10 @@ Representative element-operation results from Go 1.27.5 on Linux/amd64
 
 | Benchmark | ns/op | B/op | allocs/op |
 |---|---:|---:|---:|
-| `First` | 54.82 | 48 | 2 |
-| `Last` | 1,078 | 48 | 2 |
-| `Single` | 83.67 | 80 | 3 |
-| `ElementAt` | 814.4 | 65 | 3 |
+| `First` | 54.48 | 48 | 2 |
+| `Last` | 1,017 | 48 | 2 |
+| `Single` | 76.24 | 80 | 3 |
+| `ElementAt` | 1,232 | 65 | 3 |
 
 Representative quantifier results on the same Go version and platform use
 1,024 zero-valued integers. `Any` stops at the first element, `All` checks
@@ -182,9 +190,27 @@ every element, and `Contains` searches unsuccessfully for `1`:
 
 | Benchmark | ns/op | B/op | allocs/op |
 |---|---:|---:|---:|
-| `Any` | 45.46 | 25 | 2 |
-| `All` | 1,968 | 33 | 2 |
-| `Contains` | 2,943 | 49 | 2 |
+| `Any` | 41.42 | 25 | 2 |
+| `All` | 2,350 | 33 | 2 |
+| `Contains` | 3,374 | 49 | 2 |
+
+The aggregation benchmarks use the same increasing query of 1,024 integers
+from 0 through 1,023. `SumBy`, `AverageBy`, `MinBy`, and `MaxBy` use identity
+selectors; `Aggregate` sums with seed zero. Results were measured with Go
+1.27.5 on Linux/amd64 (Intel Core Ultra 7 265H):
+
+| Benchmark | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| `Count` | 1,257 | 32 | 2 |
+| `Sum` | 2,733 | 32 | 2 |
+| `SumBy` | 3,537 | 40 | 2 |
+| `Average` | 4,811 | 48 | 2 |
+| `AverageBy` | 5,058 | 64 | 2 |
+| `Min` | 2,960 | 48 | 2 |
+| `MinBy` | 4,754 | 65 | 3 |
+| `Max` | 2,746 | 48 | 2 |
+| `MaxBy` | 4,498 | 65 | 3 |
+| `Aggregate` | 3,348 | 40 | 2 |
 
 Benchmark results depend on the machine and Go version; run the command above
 to measure your environment.

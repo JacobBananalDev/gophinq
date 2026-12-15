@@ -175,14 +175,9 @@ need.
 
 ## Development Tooling
 
-The Go task runner lives under `cmd/task` and `internal/taskrunner`, separate
-from the library API. Thin YSH, POSIX shell, and PowerShell wrappers delegate
-to it. Go tool directives pin development scanners without adding runtime
-imports to the library.
-
-The reusable YSH framework in `scripts/lib/task-file.ysh` is available for the
-planned migration but is not yet used by `run.ysh`. A caller sources it, defines
-tasks, and calls `task-file "$0" @ARGV`. Public tasks use `proc name {` headers
+The YSH task runner in `run.ysh` uses the reusable framework in
+`scripts/lib/task-file.ysh`, separate from the library API. A caller sources it,
+defines tasks, and calls `task-file "$0" @ARGV`. Public tasks use `proc name {` headers
 and a contiguous `## summary:` comment; optional `## usage:`,
 `## description:`, and `## options:` comments support inline text and `##`
 continuation lines. Procedures without a summary and names beginning with `_`
@@ -198,9 +193,8 @@ Delve, AWK, and a C compiler. `scripts/shell.sh` launches it; native Go
 development remains available without Nix. Nix tool overrides match the
 versions pinned in `go.mod` and are built with Go 1.27.
 
-Optional repository-managed Git hooks use `cmd/hooks` and the shared internal
-tooling. Pre-commit validates an index snapshot rather than unstaged working
-tree content. Hook installation is explicit and repository-local.
+Go tool directives pin development tools without adding runtime imports to
+the library. The repository does not manage Git hooks.
 
 ## Repository Structure
 

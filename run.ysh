@@ -1,5 +1,110 @@
 #!/usr/bin/env ysh
-set -eu
 
-CDPATH= cd "$(dirname "$0")"
-exec go run ./cmd/task "$@"
+cd "$(dirname "$0")"
+var _root = $(pwd -P)
+var _go_flags = get(first(ENV), 'GOFLAGS', '') ++ ' -mod=readonly'
+source "$_root/scripts/lib/task-file.ysh"
+
+proc _require-tool (_name) {
+  if builtin command -v "$_name" > /dev/null {
+    return
+  }
+  echo "Missing required tool: $_name. Enter ./scripts/shell.sh or install it manually." >&2
+  return 1
+}
+
+proc _go {
+  _require-tool go
+  env GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOFLAGS="$_go_flags" go @ARGV
+}
+
+## summary: Show the Go version.
+## usage: version [go version arguments]
+proc version {
+  _require-tool go
+  go version @ARGV
+}
+
+## summary: Build all Go packages.
+## usage: build [go build flags]
+proc build {
+  _go build @ARGV ./...
+}
+
+## summary: Run unit tests.
+## usage: unit-test [go test flags]
+proc unit-test {
+  _go test ./... @ARGV
+}
+
+## summary: Run tests with race detection.
+## usage: race [go test flags]
+proc race {
+  _go test -race ./... @ARGV
+}
+
+## summary: Run benchmarks separately.
+## usage: bench [go test flags]
+proc bench {
+  _go test ./... -run '^$' -bench=. -benchmem @ARGV
+}
+
+## summary: Format Go files or check formatting.
+## usage: fmt [--check]
+## options: --check  Report formatting issues without modifying files.
+proc fmt {
+  _require-tool gofmt
+  if (len(ARGV) === 0) {
+    gofmt -w .
+  } elif (len(ARGV) === 1 and ARGV[0] === '--check') {
+    var _unformatted = $(gofmt -l .)
+    if (_unformatted !== '') {
+      write -- "$_unformatted" >&2
+      echo 'Go files need formatting.' >&2
+      return 1
+    }
+  } else {
+    echo 'Usage: fmt [--check]' >&2
+    return 2
+  }
+}
+
+## summary: Run Go vet and gosec.
+proc lint {
+  if (len(ARGV) !== 0) {
+    echo 'Usage: lint' >&2
+    return 2
+  }
+  _require-tool gosec
+  for _name in (keys(first(ENV))) {
+    if (_name.upper().startsWith('GOSEC_AI_')) {
+      echo 'Unset GOSEC_AI_* variables before running gosec.' >&2
+      return 1
+    }
+  }
+  _go vet ./...
+  env GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOFLAGS="$_go_flags" gosec ./...
+}
+
+## summary: Check for known Go vulnerabilities.
+## description: The vulnerability database may require network access.
+proc vuln {
+  if (len(ARGV) !== 0) {
+    echo 'Usage: vuln' >&2
+    return 2
+  }
+  _require-tool govulncheck
+  env GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOFLAGS="$_go_flags" govulncheck ./...
+}
+
+## summary: Prepare Go module dependencies explicitly.
+proc setup {
+  if (len(ARGV) !== 0) {
+    echo 'Usage: setup' >&2
+    return 2
+  }
+  _require-tool go
+  env GOTOOLCHAIN=local go mod download
+}
+
+task-file "$_root/run.ysh" @ARGV

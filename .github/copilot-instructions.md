@@ -63,11 +63,11 @@ Supported types:
 - Test empty collections, nil values, and boundary conditions.
 - Add benchmarks for performance-sensitive operations.
 - An optional pinned Nix development environment is available through `./scripts/shell.sh` or `nix develop` from the repository root. Do not install Nix, change its system configuration, or update the flake lock without approval.
-- The primary task entry point is `./run.ysh`; `./run.sh`, `.\run.ps1` (PowerShell 7.3+), and `go run ./cmd/task` are alternatives. Run an entry point without arguments to list tasks.
-- `fmt` modifies files. Use `gofmt -l .` for non-mutating formatting checks; run benchmarks separately.
-- `lint` runs vet and gosec; `vuln` runs govulncheck. Tool versions are pinned in `go.mod`; prepare dependencies explicitly with `go mod download`, never automatically during validation.
-- Scanner subprocesses disable module and toolchain downloads. The initial `go run` follows the normal Go environment; govulncheck normally accesses the vulnerability database.
-- Git hooks are optional and installed with `go run ./cmd/hooks install`. Never install or uninstall hooks or change Git configuration without approval. Pre-commit checks the staged diff and a temporary snapshot of staged files, not unstaged edits.
+- The task entry point is `./run.ysh` using YSH 0.37.0. Run it without arguments to list tasks.
+- `fmt` modifies files. Use `fmt --check` or `gofmt -l .` for non-mutating formatting checks; run benchmarks separately.
+- `lint` runs vet and gosec; `vuln` runs govulncheck. Tool versions are pinned in `go.mod` and Nix; prepare dependencies and executables explicitly, never automatically during validation.
+- Scanner subprocesses disable module and toolchain downloads; govulncheck normally accesses the vulnerability database.
+- The repository does not manage Git hooks. Never change Git configuration without approval.
 - Use native Go commands for validation:
 
   ```sh

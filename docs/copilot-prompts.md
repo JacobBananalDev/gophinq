@@ -20,11 +20,11 @@ Explain defects and recommended improvements without modifying files. Do not mar
 
 Read the active issue's acceptance criteria and identify validation appropriate for the modified files. Use native project commands, including `gofmt -l .` and relevant `go build`, `go test`, `go vet`, race, and benchmark commands.
 
-The shared task runner is available through `./run.ysh`, `./run.sh`, `.\run.ps1` (PowerShell 7.3+), or `go run ./cmd/task`. Use `lint` for vet and gosec and `vuln` for govulncheck when relevant and available. Tool dependencies are prepared explicitly with `go mod download`; do not install or download them automatically during validation. Govulncheck normally accesses the vulnerability database. Run benchmarks separately, and do not use the mutating `fmt` task as a formatting check.
+The shared YSH task runner is available through `./run.ysh`. Use `lint` for vet and gosec and `vuln` for govulncheck when relevant and available. Prepare dependencies explicitly; do not install or download them automatically during validation. Govulncheck normally accesses the vulnerability database. Run benchmarks separately, and use `fmt --check` for non-mutating formatting checks.
 
 The optional pinned Nix environment can be entered through `./scripts/shell.sh` or `nix develop` from the repository root. Do not install Nix, change its system configuration, or update the lock file without approval.
 
-Repository-managed hooks are optional. Pre-commit validates the staged diff and a temporary index snapshot, not unstaged changes. Do not install or uninstall hooks or change Git configuration without approval.
+The repository does not manage Git hooks. Do not change Git configuration without approval.
 
 For documentation-only changes, run applicable documentation checks instead of unnecessary package-level checks. Report passed, failed, incomplete, and untested requirements. Record package-level validation as not applicable when no Go packages exist. Do not modify source files or claim checks passed unless they were executed.
 

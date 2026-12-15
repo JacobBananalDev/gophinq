@@ -176,7 +176,7 @@ run `./scripts/provision-nix.sh` for an explicitly confirmed Nix 2.36.1
 installation on supported platforms.
 Provisioning can make system-wide changes. The launcher does not install Nix;
 entering the shell may download or build pinned Nix packages but does not
-install hooks or download Go modules. As an alternative, run the following
+download Go modules. As an alternative, run the following
 from the repository root:
 
 ```sh
@@ -192,27 +192,28 @@ Platform definitions are not evidence of testing on every platform.
 For a Git-backed flake, new flake files must be added to the Git index before
 Nix can see them.
 
-The primary task entry point is `./run.ysh`;
-`./run.sh`, `.\run.ps1` (PowerShell 7.3+), and `go run ./cmd/task` are
-alternatives. `run.ysh` requires [YSH](https://www.oilshell.org/).
-Run an entry point without arguments to list tasks, or use
+The task entry point is `./run.ysh`, which requires
+[YSH](https://www.oilshell.org/) 0.37.0. Run it without arguments to list tasks, or use
 `./run.ysh bench --help` for task-specific help.
 
-`fmt` modifies Go files; the other tasks do not intentionally format them.
+`fmt` modifies Go files; `fmt --check` checks without modifying them.
 Native Go commands remain available, including `gofmt -l .`, `go build ./...`,
-`go test ./...`, `go vet ./...`, and `go mod verify`. To see library and tooling
-coverage separately, run `go test -cover .` and
-`go test -cover ./cmd/task ./internal/taskrunner`.
+`go test ./...`, `go vet ./...`, and `go mod verify`. Run benchmarks separately
+with `./run.ysh bench`. To prepare Go dependencies explicitly, use
+`./run.ysh setup` or `go mod download`.
 
 ### Security tools
 
 `lint` runs `go vet` and gosec; `vuln` runs govulncheck. Their versions are
-pinned in `go.mod` as Go tools. Prepare the dependencies explicitly:
+pinned in `go.mod` as Go tools and provided as executables by the Nix shell.
+Without Nix, install the pinned executables explicitly:
 
 ```sh
-go mod download
+go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 ```
 
+Ensure the Go binary directory is on `PATH`.
 The Nix environment overrides Nixpkgs 26.05's older gosec, govulncheck, and
 Delve packages to match the versions in `go.mod`, building them with Go 1.27.
 The unmodified gosec 2.26.1 failed to analyze this Go 1.27 project; gosec
@@ -220,36 +221,10 @@ The unmodified gosec 2.26.1 failed to analyze this Go 1.27 project; gosec
 must be updated deliberately when changing these versions.
 
 The scanner subprocesses do not download missing modules or toolchains.
-The initial `go run` invocation follows the usual Go environment settings.
-`lint` disables gosec's AI-provider environment configuration. Govulncheck uses
+`lint` refuses to run when `GOSEC_AI_*` variables are set. Govulncheck uses
 the Go vulnerability database, which normally requires network access.
 
-### Git hooks
-
-After preparing dependencies with `go mod download`, opt in to the
-repository-managed hooks:
-
-```sh
-go run ./cmd/hooks install
-```
-
-Remove them with `go run ./cmd/hooks uninstall`. Installation changes only the
-repository-local `core.hooksPath` and refuses existing hook configurations or
-custom default hooks. It does not install dependencies.
-
-Pre-commit checks the staged diff and validates a temporary snapshot of the
-index with gofmt, unit tests, vet, and gosec. It does not format or stage files;
-unstaged edits are not part of the snapshot. The snapshot uses raw staged
-blobs without checkout filters or line-ending conversion. Submodules, symlinks
-outside the snapshot, and symlinks that cannot be created locally block the
-check. Post-commit prints
-commit and repository information;
-post-checkout reports the branch and Go environment for branch checkouts only.
-Hook execution requires Git's POSIX shell and a local Go toolchain; it does not
-download missing modules or toolchains.
-
-Branches without the hook implementation cannot run these managed hooks. If
-necessary, disable them using `git config --local --unset core.hooksPath`.
+The repository does not manage Git hooks.
 
 ## Documentation
 

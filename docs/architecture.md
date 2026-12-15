@@ -180,6 +180,19 @@ from the library API. Thin YSH, POSIX shell, and PowerShell wrappers delegate
 to it. Go tool directives pin development scanners without adding runtime
 imports to the library.
 
+The reusable YSH framework in `scripts/lib/task-file.ysh` is available for the
+planned migration but is not yet used by `run.ysh`. A caller sources it, defines
+tasks, and calls `task-file "$0" @ARGV`. Public tasks use `proc name {` headers
+and a contiguous `## summary:` comment; optional `## usage:`,
+`## description:`, and `## options:` comments support inline text and `##`
+continuation lines. Procedures without a summary and names beginning with `_`
+are not exposed. `help`, `list-tasks`, `task-file`, and `builtin` are reserved.
+
+Discovery parses the debug syntax-tree output of YSH 0.37.0 and requires that
+version. Unsupported tree layouts and public procedure signatures fail rather
+than being guessed. The caller must resolve the library and task-source paths;
+task bodies remain responsible for their own working-directory requirements.
+
 An optional Nix flake pins a development shell with Go, YSH, Git, scanners,
 Delve, AWK, and a C compiler. `scripts/shell.sh` launches it; native Go
 development remains available without Nix. Nix tool overrides match the

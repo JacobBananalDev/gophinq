@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+git log -1 --format='Commit: %h %s'
+branch=$(git branch --show-current)
+printf 'Branch: %s\n' "${branch:-(detached HEAD)}"
+git status --short

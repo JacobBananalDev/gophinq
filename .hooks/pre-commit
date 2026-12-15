@@ -1,0 +1,134 @@
+#!/bin/sh
+set -eu
+exec 1>&2
+
+if [ -n "${GOPHINQ_HOOK_ACTIVE:-}" ]; then
+  printf '%s\n' 'pre-commit: recursive hook execution is not allowed'
+  exit 1
+fi
+GOPHINQ_HOOK_ACTIVE=1
+export GOPHINQ_HOOK_ACTIVE
+LC_ALL=C
+export LC_ALL
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+if ! command -v ysh >/dev/null 2>&1; then
+  printf '%s\n' 'pre-commit: YSH is missing; enter ./scripts/shell.sh or install YSH 0.37.0'
+  exit 1
+fi
+git diff --cached --check
+
+umask 077
+case ${TMPDIR:-/tmp} in
+  /*) ;;
+  *) printf '%s\n' 'pre-commit: TMPDIR must be an absolute path'; exit 1 ;;
+esac
+temp=$(mktemp -d "${TMPDIR:-/tmp}/gophinq-index.XXXXXXXX")
+trap 'cd "$root"; rm -rf "$temp"' 0
+trap 'exit 1' 1 2 3 15
+
+if allow=$(git config --bool --get hooks.allownonascii); then
+  :
+else
+  status=$?
+  if [ "$status" -ne 1 ]; then
+    printf '%s\n' 'pre-commit: cannot read hooks.allownonascii'
+    exit "$status"
+  fi
+  allow=false
+fi
+git diff --cached --name-only --diff-filter=A --no-renames -z > "$temp/added"
+if [ "$allow" != true ]; then
+  xargs -0 -n 1 sh -c '
+    set -eu
+    [ "$#" -gt 0 ] || exit 0
+    path=$1
+    if printf "%s" "$path" | grep -q "[^ -~]"; then
+      printf "pre-commit: non-ASCII added path: %s (set hooks.allownonascii=true to allow it)\n" "$path" >&2
+      exit 1
+    fi
+  ' sh < "$temp/added"
+fi
+
+git ls-files -z > "$temp/paths"
+xargs -0 -n 1 sh -c '
+  set -eu
+  [ "$#" -gt 0 ] || exit 0
+  path=$1
+  rest=$path
+  superscript1=$(printf "\302\271")
+  superscript2=$(printf "\302\262")
+  superscript3=$(printf "\302\263")
+  while :; do
+    component=${rest%%/*}
+    case $component in
+      *"."|*" ") printf "pre-commit: Windows-incompatible path: %s\n" "$path" >&2; exit 1 ;;
+    esac
+    if printf "%s" "$component" | grep -q "[<>:\"\\\\|?*[:cntrl:]]"; then
+      printf "pre-commit: Windows-incompatible path: %s\n" "$path" >&2
+      exit 1
+    fi
+    base=${component%%.*}
+    while :; do
+      case $base in *" ") base=${base%?} ;; *) break ;; esac
+    done
+    upper=$(printf "%s" "$base" | tr "a-z" "A-Z")
+    case $upper in
+      CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9]|LPT[1-9]|"COM$superscript1"|"COM$superscript2"|"COM$superscript3"|"LPT$superscript1"|"LPT$superscript2"|"LPT$superscript3")
+        printf "pre-commit: Windows-reserved path: %s\n" "$path" >&2
+        exit 1 ;;
+    esac
+    case $rest in */*) rest=${rest#*/} ;; *) break ;; esac
+  done
+' sh < "$temp/paths"
+
+git ls-files --stage -z > "$temp/index"
+mkdir "$temp/tree"
+xargs -0 -n 1 sh -c '
+  set -eu
+  [ "$#" -gt 1 ] || exit 0
+  tree=$1
+  entry=$2
+  tab=$(printf "\t")
+  metadata=${entry%%"$tab"*}
+  path=${entry#*"$tab"}
+  if [ "$metadata" = "$entry" ] || [ -z "$path" ]; then
+    printf "%s\n" "pre-commit: invalid index entry" >&2
+    exit 1
+  fi
+  set -f
+  IFS=" "
+  set -- $metadata
+  if [ "$#" -ne 3 ] || [ "$3" != 0 ]; then
+    printf "%s\n" "pre-commit: unresolved index entry: $path" >&2
+    exit 1
+  fi
+  mode=$1
+  object=$2
+  case $path in
+    /*|../*|*/../*|*/..) printf "%s\n" "pre-commit: invalid index path: $path" >&2; exit 1 ;;
+  esac
+  case $mode in
+    100644|100755) ;;
+    120000) printf "%s\n" "pre-commit: staged symlinks are not supported: $path" >&2; exit 1 ;;
+    160000) printf "%s\n" "pre-commit: staged submodules are not supported: $path" >&2; exit 1 ;;
+    *) printf "%s\n" "pre-commit: unsupported index mode: $mode" >&2; exit 1 ;;
+  esac
+  parent=${path%/*}
+  if [ "$parent" != "$path" ]; then
+    mkdir -p "$tree/$parent"
+  fi
+  git --no-replace-objects cat-file blob "$object" > "$tree/$path"
+  if [ "$mode" = 100755 ]; then
+    chmod 755 "$tree/$path"
+  else
+    chmod 644 "$tree/$path"
+  fi
+' sh "$temp/tree" < "$temp/index"
+
+cd "$temp/tree"
+./run.ysh fmt --check
+./run.ysh lint
+./run.ysh unit-test
+./run.ysh vuln

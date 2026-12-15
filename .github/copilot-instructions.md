@@ -65,9 +65,9 @@ Supported types:
 - An optional pinned Nix development environment is available through `./scripts/shell.sh` or `nix develop` from the repository root. Do not install Nix, change its system configuration, or update the flake lock without approval.
 - The task entry point is `./run.ysh` using YSH 0.37.0. Run it without arguments to list tasks.
 - `fmt` modifies files. Use `fmt --check` or `gofmt -l .` for non-mutating formatting checks; run benchmarks separately.
-- `lint` runs vet and gosec; `vuln` runs govulncheck. Tool versions are pinned in `go.mod` and Nix; prepare dependencies and executables explicitly, never automatically during validation.
+- `lint` runs vet; `vuln` runs gosec and govulncheck. Tool versions are pinned in `go.mod` and Nix; prepare dependencies and executables explicitly, never automatically during validation.
 - Scanner subprocesses disable module and toolchain downloads; govulncheck normally accesses the vulnerability database.
-- The repository does not manage Git hooks. Never change Git configuration without approval.
+- Optional repository-local hooks use `./run.ysh hooks-install` and `./run.ysh hooks-uninstall`. Never change Git configuration without approval.
 - Use native Go commands for validation:
 
   ```sh

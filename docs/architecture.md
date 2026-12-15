@@ -194,7 +194,9 @@ development remains available without Nix. Nix tool overrides match the
 versions pinned in `go.mod` and are built with Go 1.27.
 
 Go tool directives pin development tools without adding runtime imports to
-the library. The repository does not manage Git hooks.
+the library. Optional POSIX shell hooks in `.hooks/` use a staged index
+snapshot and delegate validation to `run.ysh`. Hook installation is
+repository-local and refuses existing custom configurations.
 
 ## Repository Structure
 

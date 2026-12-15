@@ -204,7 +204,7 @@ with `./run.ysh bench`. To prepare Go dependencies explicitly, use
 
 ### Security tools
 
-`lint` runs `go vet` and gosec; `vuln` runs govulncheck. Their versions are
+`lint` runs `go vet`; `vuln` runs gosec and govulncheck. The scanner versions are
 pinned in `go.mod` as Go tools and provided as executables by the Nix shell.
 Without Nix, install the pinned executables explicitly:
 
@@ -221,10 +221,24 @@ The unmodified gosec 2.26.1 failed to analyze this Go 1.27 project; gosec
 must be updated deliberately when changing these versions.
 
 The scanner subprocesses do not download missing modules or toolchains.
-`lint` refuses to run when `GOSEC_AI_*` variables are set. Govulncheck uses
+`vuln` refuses to run when `GOSEC_AI_*` variables are set. Govulncheck uses
 the Go vulnerability database, which normally requires network access.
 
-The repository does not manage Git hooks.
+### Git hooks
+
+Install the optional repository-local hooks with `./run.ysh hooks-install` and
+remove them with `./run.ysh hooks-uninstall`. Installation refuses to override
+existing hook configuration or custom hooks. Hooks require YSH and the tools
+above on `PATH`; enter the Nix shell before committing if using Nix.
+
+Pre-commit checks staged whitespace and portable filenames, then runs
+`fmt --check`, `lint`, `unit-test`, and `vuln` against an isolated index
+snapshot. Unstaged edits are not validated or changed. Newly added non-ASCII
+names are rejected unless `git config --local hooks.allownonascii true` is set;
+Windows-incompatible names remain disallowed. Staged symlinks and submodules
+are not supported in the snapshot. No dependencies are installed automatically.
+Post-commit reports the commit and status; post-checkout reports the environment
+on branch checkouts.
 
 ## Documentation
 

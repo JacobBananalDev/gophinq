@@ -69,31 +69,31 @@ proc fmt {
   }
 }
 
-## summary: Run Go vet and gosec.
+## summary: Run Go vet.
 proc lint {
   if (len(ARGV) !== 0) {
     echo 'Usage: lint' >&2
     return 2
   }
-  _require-tool gosec
-  for _name in (keys(first(ENV))) {
-    if (_name.upper().startsWith('GOSEC_AI_')) {
-      echo 'Unset GOSEC_AI_* variables before running gosec.' >&2
-      return 1
-    }
-  }
   _go vet ./...
-  env GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOFLAGS="$_go_flags" gosec ./...
 }
 
-## summary: Check for known Go vulnerabilities.
+## summary: Run security and vulnerability scanners.
 ## description: The vulnerability database may require network access.
 proc vuln {
   if (len(ARGV) !== 0) {
     echo 'Usage: vuln' >&2
     return 2
   }
+  _require-tool gosec
   _require-tool govulncheck
+  for _name in (keys(first(ENV))) {
+    if (_name.upper().startsWith('GOSEC_AI_')) {
+      echo 'Unset GOSEC_AI_* variables before running gosec.' >&2
+      return 1
+    }
+  }
+  env GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOFLAGS="$_go_flags" gosec ./...
   env GOPROXY=off GOTOOLCHAIN=local GOWORK=off GOFLAGS="$_go_flags" govulncheck ./...
 }
 
@@ -105,6 +105,105 @@ proc setup {
   }
   _require-tool go
   env GOTOOLCHAIN=local go mod download
+}
+
+proc _configure-hooks (; _install) {
+  _require-tool git
+  var _worktree_enabled = ''
+  try {
+    setvar _worktree_enabled = $(git config --bool --get extensions.worktreeConfig)
+  }
+  if (_error.code !== 0 and _error.code !== 1) {
+    echo 'Cannot read Git worktree configuration.' >&2
+    return $[_error.code]
+  }
+  if (_worktree_enabled === 'true') {
+    var _worktree_path = ''
+    var _worktree_set = false
+    try {
+      setvar _worktree_path = $(git config --worktree --get-all core.hooksPath)
+      setvar _worktree_set = true
+    }
+    if (_error.code !== 0 and _error.code !== 1) {
+      echo 'Cannot read worktree hook configuration.' >&2
+      return $[_error.code]
+    }
+    if (_worktree_set) {
+      echo 'Refusing to change worktree-specific hook configuration.' >&2
+      return 1
+    }
+  }
+  var _local_path = ''
+  var _local_set = false
+  try {
+    setvar _local_path = $(git config --local --get-all core.hooksPath)
+    setvar _local_set = true
+  }
+  if (_error.code !== 0 and _error.code !== 1) {
+    echo 'Cannot read repository-local hook configuration.' >&2
+    return $[_error.code]
+  }
+  if (not _install) {
+    if (not _local_set or _local_path !== '.hooks') {
+      echo 'Refusing to remove non-managed repository-local hook configuration.' >&2
+      return 1
+    }
+    git config --local --unset core.hooksPath
+    echo 'Repository-local hooks uninstalled.'
+    return
+  }
+  var _effective_path = ''
+  var _effective_set = false
+  try {
+    setvar _effective_path = $(git config --get-all core.hooksPath)
+    setvar _effective_set = true
+  }
+  if (_error.code !== 0 and _error.code !== 1) {
+    echo 'Cannot read effective hook configuration.' >&2
+    return $[_error.code]
+  }
+  if (_local_set and _local_path === '.hooks' and _effective_path === '.hooks') {
+    echo 'Repository-local hooks are already installed.'
+    return
+  }
+  if (_local_set or _effective_set) {
+    echo 'Refusing to overwrite existing core.hooksPath configuration.' >&2
+    return 1
+  }
+  var _hooks_dir = $(git rev-parse --git-path hooks)
+  if test -d "$_hooks_dir" {
+    var _existing = $(find "$_hooks_dir" ! -path "$_hooks_dir" ! -name '*.sample' -print)
+    if (_existing !== '') {
+      echo 'Refusing to override existing custom Git hooks.' >&2
+      return 1
+    }
+  }
+  for _name in (['pre-commit', 'post-commit', 'post-checkout']) {
+    if test ! -f "$_root/.hooks/$_name" || test ! -x "$_root/.hooks/$_name" {
+      echo "Managed hook is missing or not executable: $_name" >&2
+      return 1
+    }
+  }
+  git config --local core.hooksPath .hooks
+  echo 'Repository-local hooks installed.'
+}
+
+## summary: Install repository-local Git hooks.
+proc hooks-install {
+  if (len(ARGV) !== 0) {
+    echo 'Usage: hooks-install' >&2
+    return 2
+  }
+  _configure-hooks (true)
+}
+
+## summary: Uninstall repository-local Git hooks.
+proc hooks-uninstall {
+  if (len(ARGV) !== 0) {
+    echo 'Usage: hooks-uninstall' >&2
+    return 2
+  }
+  _configure-hooks (false)
 }
 
 task-file "$_root/run.ysh" @ARGV

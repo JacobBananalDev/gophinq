@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 3 ] || { [ "$3" != 0 ] && [ "$3" != 1 ]; }; then
+  printf '%s\n' 'post-checkout: expected old revision, new revision, and checkout type' >&2
+  exit 1
+fi
+[ "$3" = 1 ] || exit 0
+branch=$(git branch --show-current)
+printf 'Branch: %s\n' "${branch:-(detached HEAD)}"
+if command -v go >/dev/null 2>&1; then
+  GOTOOLCHAIN=local go version
+  GOTOOLCHAIN=local go env GOMOD GOTOOLCHAIN
+else
+  printf '%s\n' 'Go is unavailable; enter ./scripts/shell.sh or install it manually.' >&2
+fi
+if command -v ysh >/dev/null 2>&1; then
+  ysh --version
+else
+  printf '%s\n' 'YSH is unavailable; enter ./scripts/shell.sh or install YSH 0.37.0.' >&2
+fi

@@ -20,6 +20,12 @@ Explain defects and recommended improvements without modifying files. Do not mar
 
 Read the active issue's acceptance criteria and identify validation appropriate for the modified files. Use native project commands, including `gofmt -l .` and relevant `go build`, `go test`, `go vet`, race, and benchmark commands.
 
+The shared YSH task runner is available through `./run.ysh`. Use `lint` for vet and `vuln` for gosec and govulncheck when relevant and available. Prepare dependencies explicitly; do not install or download them automatically during validation. Govulncheck normally accesses the vulnerability database. Run benchmarks separately, and use `fmt --check` for non-mutating formatting checks.
+
+The optional pinned Nix environment can be entered through `./scripts/shell.sh` or `nix develop` from the repository root. Do not install Nix, change its system configuration, or update the lock file without approval.
+
+Optional repository-local Git hooks are installed or removed with `./run.ysh hooks-install` and `./run.ysh hooks-uninstall`. Do not change Git configuration without approval.
+
 For documentation-only changes, run applicable documentation checks instead of unnecessary package-level checks. Report passed, failed, incomplete, and untested requirements. Record package-level validation as not applicable when no Go packages exist. Do not modify source files or claim checks passed unless they were executed.
 
 ## Complete an Implementation Step

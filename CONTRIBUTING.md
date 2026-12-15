@@ -3,13 +3,24 @@
 Thank you for helping build an expressive, type-safe Go library. Contributions
 to code, documentation, tests, and design discussions are welcome.
 
-> The repository foundation is complete. Library functionality has not yet
-> been implemented. Please also follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+> The library is in early development. See the [README](README.md) for
+> implemented functionality and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Prerequisites
 
 - [Go](https://go.dev/dl/) 1.27.5 or later, as specified in `go.mod`.
 - [Git](https://git-scm.com/).
+
+Optionally use the pinned Nix environment described in the
+[development guide](README.md#development):
+
+```sh
+./scripts/shell.sh
+./run.ysh
+```
+
+Nix is optional; manually installed dependencies and native Go commands remain
+supported. On Windows, the Nix environment uses WSL 2.
 
 Native Go development is intended for Linux, macOS, and Windows. This is a
 compatibility goal, not a claim that every platform has been tested. GitHub
@@ -70,8 +81,8 @@ go test -bench=. -benchmem ./...
 
 Race detection can require CGO and a compatible C compiler for the target
 platform. Run race detection and benchmarks only when relevant and supported.
-The repository currently has no Go packages, so package-level build, test, vet,
-race, and benchmark validation is not applicable. For documentation-only
+The [development guide](README.md#development) also describes the task
+runner, security tools, and optional repository-local Git hooks. For documentation-only
 changes, check changed Markdown links and run `git diff --check` instead of
 unnecessary package commands. Report checks that could not be run and any
 platform limitations.

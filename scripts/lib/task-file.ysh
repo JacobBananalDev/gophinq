@@ -1,0 +1,267 @@
+# Source this library after declaring tasks, then call task-file "$0" @ARGV.
+# Public task headers use `proc name {` and require a contiguous summary comment.
+# Discovery depends on the YSH 0.37.0 debug syntax-tree format and fails on
+# unsupported layouts.
+proc _task_file_render (source_path, mode, requested) {
+  var parser = r'''
+    function fail(message) {
+      print "task-file: " message > "/dev/stderr"
+      failed = 1
+      exit 2
+    }
+
+    function trim(s) {
+      sub(/^[ \t]+/, "", s)
+      sub(/[ \t\r]+$/, "", s)
+      return s
+    }
+
+    function check_tree_line(line, i, c) {
+      for (i = 1; i <= length(line); i++) {
+        c = substr(line, i, 1)
+        if (quoted) {
+          if (escaped) escaped = 0
+          else if (c == "\\") escaped = 1
+          else if (c == "\"") quoted = 0
+        } else if (c == "\"") quoted = 1
+        else if (c == "(" || c == "[") {
+          if (depth == 0 && ++roots > 1) fail("multiple YSH syntax-tree roots")
+          stack[++depth] = c
+        }
+        else if (c == ")" || c == "]") {
+          if (depth == 0 || (c == ")" && stack[depth] != "(") ||
+              (c == "]" && stack[depth] != "[")) fail("invalid YSH syntax-tree layout")
+          delete stack[depth--]
+        }
+      }
+    }
+
+    function annotation(line, name, value) {
+      line = substr(line, 3)
+      sub(/^[ \t]*/, "", line)
+      if (line ~ /^(usage|summary|description|options):/) {
+        name = line
+        sub(/:.*/, "", name)
+        value = line
+        sub(/^[^:]*:[ \t]*/, "", value)
+        if (field_seen[name]++) fail("duplicate " name " annotation for " task)
+        current = name
+        doc[name] = trim(value)
+      } else if (current == "description" || current == "options") {
+        value = trim(line)
+        if (doc[current] != "") doc[current] = doc[current] "\n" value
+        else doc[current] = value
+      } else if (line ~ /^[A-Za-z][A-Za-z0-9_-]*:/) {
+        fail("unknown documentation annotation for " task)
+      }
+    }
+
+    function record_task(line, header, block_start, i, name, key) {
+      header = source[line]
+      if (header !~ /^[ \t]*proc[ \t]+[A-Za-z_][A-Za-z0-9_-]*/) {
+        fail("unsupported procedure declaration at line " line)
+      }
+      name = header
+      sub(/^[ \t]*proc[ \t]+/, "", name)
+      sub(/[^A-Za-z0-9_-].*$/, "", name)
+      if (name ~ /^_/) return
+      if (header !~ /^[ \t]*proc[ \t]+[A-Za-z][A-Za-z0-9_-]*[ \t]*\{/) {
+        fail("unsupported public procedure declaration at line " line)
+      }
+      if (seen[name]++) fail("duplicate procedure: " name)
+      if (name == "help" || name == "list-tasks" || name == "task-file" || name == "builtin") {
+        fail("reserved procedure name: " name)
+      }
+
+      for (key in doc) delete doc[key]
+      for (key in field_seen) delete field_seen[key]
+      current = ""
+      task = name
+      block_start = line - 1
+      while (block_start > 0 && source[block_start] ~ /^##/) block_start--
+      for (i = block_start + 1; i < line; i++) annotation(source[i])
+      if (!field_seen["summary"]) {
+        if (field_seen["usage"] || field_seen["description"] || field_seen["options"])
+          fail("missing summary for " name)
+        return
+      }
+      if (doc["summary"] == "") fail("empty summary for " name)
+      count++
+      names[count] = name
+      summary[name] = doc["summary"]
+      usage[name] = doc["usage"]
+      description[name] = doc["description"]
+      options[name] = doc["options"]
+      registered[name] = 1
+    }
+
+    BEGIN {
+      file = ENVIRON["TASK_FILE_SOURCE"]
+      want = ENVIRON["TASK_FILE_WANT"]
+      while ((result = (getline source_line < file)) > 0) source[++source_count] = source_line
+      if (result < 0) fail("cannot read task source: " file)
+      close(file)
+    }
+
+    { check_tree_line($0) }
+
+    NR == 1 {
+      if ($0 == "(command.CommandList" || $0 == "(command.CommandList children:[])") root = "list"
+      else if ($0 == "(Proc") { root = "proc"; in_proc = 1 }
+      else if ($0 == "(command.Sentence") root = "sentence"
+      else fail("unsupported YSH syntax-tree root")
+      next
+    }
+
+    root == "list" && /^    \(/ {
+      node = $0
+      sub(/^    \(/, "", node)
+      sub(/[^A-Za-z0-9_.].*$/, "", node)
+      if (node !~ /^(Proc|VarDecl|Func|command[.](Simple|Sentence|If|AndOr|Pipeline|ShAssignment|BraceGroup|ForEach|WhileUntil|Case))$/)
+        fail("unsupported top-level YSH syntax-tree node: " node)
+      if (node == "command.Sentence" && $0 ~ /child:\(Proc/)
+        fail("unsupported top-level procedure layout")
+    }
+
+    root == "list" && /^    \(Proc/ {
+      if ($0 != "    (Proc") fail("unsupported top-level procedure layout")
+      in_proc = 1
+      proc_line = 0
+      keyword = 0
+      next
+    }
+
+    root == "list" && /^    \(command.Sentence$/ { sentence = 1; next }
+    root == "list" && sentence && /^      child:\(Proc/ {
+      if ($0 != "      child:(Proc") fail("unsupported procedure layout")
+      in_proc = 1
+      proc_line = 0
+      keyword = 0
+      next
+    }
+    root == "list" && sentence && /^    \)$/ { sentence = 0 }
+
+    root == "sentence" && /^  child:\(Proc/ {
+      if ($0 != "  child:(Proc") fail("unsupported procedure layout")
+      in_proc = 1
+      next
+    }
+
+    in_proc && /keyword:\(Token/ { keyword = 1; proc_keyword = 0 }
+    in_proc && keyword && /id:KW_Proc/ { proc_keyword = 1 }
+    in_proc && keyword && /line_num:[0-9]+/ {
+      value = $0
+      sub(/^.*line_num:/, "", value)
+      sub(/[^0-9].*$/, "", value)
+      proc_line = value + 0
+    }
+    in_proc && /name:\(Token/ {
+      if (!keyword || !proc_keyword || proc_line < 1 || proc_line > source_count)
+        fail("unsupported YSH procedure location")
+      record_task(proc_line)
+      in_proc = 0
+      keyword = 0
+    }
+
+    END {
+      if (failed) exit 2
+      if (NR == 0 || in_proc || depth != 0 || quoted) fail("incomplete YSH syntax tree")
+      if (mode == "check") {
+        if (!registered[want]) fail("unknown task: " want " (use list-tasks)")
+        exit
+      }
+      if (mode == "list-help") {
+        print "Usage: list-tasks\n\nList available tasks."
+        exit
+      }
+      if (mode == "task-help") {
+        if (!registered[want]) fail("unknown task: " want " (use list-tasks)")
+        print "Usage: " (usage[want] != "" ? usage[want] : want " [arguments]")
+        print ""
+        print summary[want]
+        if (description[want] != "") print "\nDescription:\n" description[want]
+        print "\nOptions:\n-h, --help  Show this help."
+        if (options[want] != "") print options[want]
+        exit
+      }
+      if (mode == "help") print "Usage: TASK [arguments]\n\nAvailable tasks:"
+      for (i = 1; i <= count; i++) {
+        smallest = i
+        for (j = i + 1; j <= count; j++)
+          if (names[j] < names[smallest]) smallest = j
+        tmp = names[i]; names[i] = names[smallest]; names[smallest] = tmp
+        print names[i] " - " summary[names[i]]
+      }
+    }
+  '''
+  var version = $(/usr/bin/env ysh --version)
+  if (OIL_VERSION !== '0.37.0' or not version.startsWith('Oils 0.37.0' ++ b'\t')) {
+    /usr/bin/env printf '%s\n' 'task-file: YSH 0.37.0 is required for task discovery' >&2
+    return 2
+  }
+  /usr/bin/env ysh --ast-format text -n -- "$source_path" |
+    TASK_FILE_SOURCE="$source_path" TASK_FILE_WANT="$requested" LC_ALL=C /usr/bin/env awk -v mode="$mode" "$parser"
+}
+
+proc _task_file_dispatch (_task_file_source, ..._task_file_args) {
+  if (len(_task_file_args) === 0) {
+    _task_file_render "$_task_file_source" help ''
+    return
+  }
+  var _task_file_task = _task_file_args[0]
+  var _task_file_rest = _task_file_args[1:]
+  if (_task_file_task === 'help' or _task_file_task === '-h' or _task_file_task === '--help') {
+    if (len(_task_file_rest) === 0) {
+      _task_file_render "$_task_file_source" help ''
+    } elif (_task_file_task === 'help' and len(_task_file_rest) === 1) {
+      if (_task_file_rest[0] === 'list-tasks') {
+        _task_file_render "$_task_file_source" list-help ''
+      } else {
+        _task_file_render "$_task_file_source" task-help "$[_task_file_rest[0]]"
+      }
+    } else {
+      /usr/bin/env printf '%s\n' 'task-file: invalid help arguments' >&2
+      return 2
+    }
+    return
+  }
+  if (_task_file_task === 'list-tasks') {
+    if (len(_task_file_rest) === 1 and (_task_file_rest[0] === '-h' or _task_file_rest[0] === '--help')) {
+      _task_file_render "$_task_file_source" list-help ''
+      return
+    } elif (len(_task_file_rest) !== 0) {
+      /usr/bin/env printf '%s\n' 'task-file: list-tasks accepts no arguments' >&2
+      return 2
+    }
+    _task_file_render "$_task_file_source" list ''
+    return
+  }
+  if (len(_task_file_rest) === 1 and (_task_file_rest[0] === '-h' or _task_file_rest[0] === '--help')) {
+    _task_file_render "$_task_file_source" task-help "$_task_file_task"
+    return
+  }
+  _task_file_render "$_task_file_source" check "$_task_file_task"
+  if builtin type -t "$_task_file_task" > /dev/null {
+    var _task_file_kind = $(builtin type -t "$_task_file_task")
+    if (_task_file_kind !== 'proc') {
+      /usr/bin/env printf '%s\n' "task-file: $_task_file_task is not an available procedure" >&2
+      return 2
+    }
+  } else {
+    /usr/bin/env printf '%s\n' "task-file: $_task_file_task is not an available procedure" >&2
+    return 2
+  }
+  if (len(_task_file_rest) > 0 and _task_file_rest[0] === '--') {
+    setvar _task_file_rest = _task_file_rest[1:]
+  }
+  builtin runproc "$_task_file_task" @_task_file_rest
+}
+
+proc task-file (_task_file_source, ..._task_file_args) {
+  try {
+    _task_file_dispatch "$_task_file_source" @_task_file_args
+  }
+  if failed {
+    return $[_error.code]
+  }
+}

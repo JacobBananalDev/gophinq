@@ -19,7 +19,7 @@ These requirements describe the project regardless of current implementation:
 - Require Go 1.27.5 or later.
 - Maintain zero external runtime dependencies.
 - Support native Go development on Linux, macOS, and Windows.
-- Use native Go commands as the primary development workflow.
+- Keep native Go commands available alongside the project task runner.
 - Avoid unnecessary development infrastructure or tooling dependencies.
 - Prefer idiomatic Go and compile-time type safety.
 - Favor non-mutating operations and predictable performance.
@@ -172,6 +172,31 @@ helpers from `internal/` when needed, but internal packages must not depend on
 public packages. Examples depend on public APIs, not on implementation details.
 Avoid introducing abstractions or helper packages before there is a concrete
 need.
+
+## Development Tooling
+
+The YSH task runner in `run.ysh` uses the reusable framework in
+`scripts/lib/task-file.ysh`, separate from the library API. A caller sources it,
+defines tasks, and calls `task-file "$0" @ARGV`. Public tasks use `proc name {` headers
+and a contiguous `## summary:` comment; optional `## usage:`,
+`## description:`, and `## options:` comments support inline text and `##`
+continuation lines. Procedures without a summary and names beginning with `_`
+are not exposed. `help`, `list-tasks`, `task-file`, and `builtin` are reserved.
+
+Discovery parses the debug syntax-tree output of YSH 0.37.0 and requires that
+version. Unsupported tree layouts and public procedure signatures fail rather
+than being guessed. The caller must resolve the library and task-source paths;
+task bodies remain responsible for their own working-directory requirements.
+
+An optional Nix flake pins a development shell with Go, YSH, Git, scanners,
+Delve, AWK, and a C compiler. `scripts/shell.sh` launches it; native Go
+development remains available without Nix. Nix tool overrides match the
+versions pinned in `go.mod` and are built with Go 1.27.
+
+Go tool directives pin development tools without adding runtime imports to
+the library. Optional POSIX shell hooks in `.hooks/` use a staged index
+snapshot and delegate validation to `run.ysh`. Hook installation is
+repository-local and refuses existing custom configurations.
 
 ## Repository Structure
 

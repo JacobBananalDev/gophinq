@@ -163,8 +163,82 @@ See the [architecture](docs/architecture.md) for approved design decisions.
 ## Development
 
 Development requires [Go](https://go.dev/dl/) 1.27.5 or later and
-[Git](https://git-scm.com/). Use `go build ./...` and `go test ./...` to build
-and test the current package.
+[Git](https://git-scm.com/). An optional pinned Nix environment provides Go,
+YSH, Git, security tools, Delve, AWK, and a C compiler:
+
+```sh
+./scripts/shell.sh
+./run.ysh
+```
+
+Install Nix using its [official instructions](https://nix.dev/install-nix), or
+run `./scripts/provision-nix.sh` for an explicitly confirmed Nix 2.36.1
+installation on supported platforms.
+Provisioning can make system-wide changes. The launcher does not install Nix;
+entering the shell may download or build pinned Nix packages but does not
+download Go modules. As an alternative, run the following
+from the repository root:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-file
+```
+
+Exit the shell with `exit`. Updating Nixpkgs requires explicitly changing the
+revision in `flake.nix` and updating `flake.lock`. Nix is optional when tools
+are installed manually. The Nix environments target Linux, macOS, and WSL 2;
+native Windows users can still use native Go commands. Nixpkgs 26.05 is the
+last release supporting Intel macOS; Nix 2.36 does not support that platform.
+Platform definitions are not evidence of testing on every platform.
+For a Git-backed flake, new flake files must be added to the Git index before
+Nix can see them.
+
+The task entry point is `./run.ysh`, which requires
+[YSH](https://www.oilshell.org/) 0.37.0. Run it without arguments to list tasks, or use
+`./run.ysh bench --help` for task-specific help.
+
+`fmt` modifies Go files; `fmt --check` checks without modifying them.
+Native Go commands remain available, including `gofmt -l .`, `go build ./...`,
+`go test ./...`, `go vet ./...`, and `go mod verify`. Run benchmarks separately
+with `./run.ysh bench`. To prepare Go dependencies explicitly, use
+`./run.ysh setup` or `go mod download`.
+
+### Security tools
+
+`lint` runs `go vet`; `vuln` runs gosec and govulncheck. The scanner versions are
+pinned in `go.mod` as Go tools and provided as executables by the Nix shell.
+Without Nix, install the pinned executables explicitly:
+
+```sh
+go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+```
+
+Ensure the Go binary directory is on `PATH`.
+The Nix environment overrides Nixpkgs 26.05's older gosec, govulncheck, and
+Delve packages to match the versions in `go.mod`, building them with Go 1.27.
+The unmodified gosec 2.26.1 failed to analyze this Go 1.27 project; gosec
+2.30.0 resolves that failure. Both the Nix tool overrides and Go module pins
+must be updated deliberately when changing these versions.
+
+The scanner subprocesses do not download missing modules or toolchains.
+`vuln` refuses to run when `GOSEC_AI_*` variables are set. Govulncheck uses
+the Go vulnerability database, which normally requires network access.
+
+### Git hooks
+
+Install the optional repository-local hooks with `./run.ysh hooks-install` and
+remove them with `./run.ysh hooks-uninstall`. Installation refuses to override
+existing hook configuration or custom hooks. Hooks require YSH and the tools
+above on `PATH`; enter the Nix shell before committing if using Nix.
+
+Pre-commit checks staged whitespace and portable filenames, then runs
+`fmt --check`, `lint`, `unit-test`, and `vuln` against an isolated index
+snapshot. Unstaged edits are not validated or changed. Newly added non-ASCII
+names are rejected unless `git config --local hooks.allownonascii true` is set;
+Windows-incompatible names remain disallowed. Staged symlinks and submodules
+are not supported in the snapshot. No dependencies are installed automatically.
+Post-commit reports the commit and status; post-checkout reports the environment
+on branch checkouts.
 
 ## Documentation
 

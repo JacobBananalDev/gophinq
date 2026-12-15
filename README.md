@@ -189,6 +189,33 @@ The initial `go run` invocation follows the usual Go environment settings.
 `lint` disables gosec's AI-provider environment configuration. Govulncheck uses
 the Go vulnerability database, which normally requires network access.
 
+### Git hooks
+
+After preparing dependencies with `go mod download`, opt in to the
+repository-managed hooks:
+
+```sh
+go run ./cmd/hooks install
+```
+
+Remove them with `go run ./cmd/hooks uninstall`. Installation changes only the
+repository-local `core.hooksPath` and refuses existing hook configurations or
+custom default hooks. It does not install dependencies.
+
+Pre-commit checks the staged diff and validates a temporary snapshot of the
+index with gofmt, unit tests, vet, and gosec. It does not format or stage files;
+unstaged edits are not part of the snapshot. The snapshot uses raw staged
+blobs without checkout filters or line-ending conversion. Submodules, symlinks
+outside the snapshot, and symlinks that cannot be created locally block the
+check. Post-commit prints
+commit and repository information;
+post-checkout reports the branch and Go environment for branch checkouts only.
+Hook execution requires Git's POSIX shell and a local Go toolchain; it does not
+download missing modules or toolchains.
+
+Branches without the hook implementation cannot run these managed hooks. If
+necessary, disable them using `git config --local --unset core.hooksPath`.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

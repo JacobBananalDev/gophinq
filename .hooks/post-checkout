@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+export GOPROXY=off GOTOOLCHAIN=local GOWORK=off
+GOFLAGS="${GOFLAGS:+$GOFLAGS }-mod=readonly"
+export GOFLAGS
+exec go run ./cmd/hooks post-checkout "$@"

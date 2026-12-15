@@ -173,6 +173,17 @@ public packages. Examples depend on public APIs, not on implementation details.
 Avoid introducing abstractions or helper packages before there is a concrete
 need.
 
+## Development Tooling
+
+The Go task runner lives under `cmd/task` and `internal/taskrunner`, separate
+from the library API. Thin YSH, POSIX shell, and PowerShell wrappers delegate
+to it. Go tool directives pin development scanners without adding runtime
+imports to the library.
+
+Optional repository-managed Git hooks use `cmd/hooks` and the shared internal
+tooling. Pre-commit validates an index snapshot rather than unstaged working
+tree content. Hook installation is explicit and repository-local.
+
 ## Repository Structure
 
 - `go.mod` defines the module path and minimum Go version.

@@ -71,9 +71,10 @@ go test -bench=. -benchmem ./...
 Race detection can require CGO and a compatible C compiler for the target
 platform. Run race detection and benchmarks only when relevant and supported.
 The [development guide](README.md#development) also describes the task
-runner and security tools. For documentation-only changes, check changed
-Markdown links and run `git diff --check` instead of unnecessary package
-commands. Report checks that could not be run and any platform limitations.
+runner, security tools, and optional Git hook setup. For documentation-only
+changes, check changed Markdown links and run `git diff --check` instead of
+unnecessary package commands. Report checks that could not be run and any
+platform limitations.
 
 ## Submit a Pull Request
 

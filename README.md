@@ -62,12 +62,14 @@ The following operations are implemented:
 | `AverageBy` | `func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error)` | Returns the mean of selected numeric values; calls the selector once per yielded value. |
 | `Min` | `func Min[N cmp.Ordered](q Query[N]) (N, bool)` | Returns the smallest ordered value; returns zero and false when empty. |
 | `MinBy` | `func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the smallest key; calls the selector once per yielded value. |
+| `Max` | `func Max[N cmp.Ordered](q Query[N]) (N, bool)` | Returns the largest ordered value; returns zero and false when empty. |
+| `MaxBy` | `func (q Query[T]) MaxBy[K cmp.Ordered](selector func(T) K) (T, bool)` | Returns the first value with the largest key; calls the selector once per yielded value. |
 | `Any` | `func (q Query[T]) Any() bool` | Reports whether the query yields any value. |
 | `All` | `func (q Query[T]) All(predicate func(T) bool) bool` | Reports whether every value satisfies the predicate. |
 | `Contains` | `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool` | Reports whether a value matches using the supplied equality function. |
 | `ToSlice` | `func (q Query[T]) ToSlice() []T` | Eagerly materializes the query; returns nil when empty. |
 
-Sorting, additional numeric aggregation operations (`Max` and `Aggregate`),
+Sorting, additional numeric aggregation operations (`Aggregate`),
 numeric and string utilities, grouping, and joining are potential future
 enhancements, not currently implemented. See the [roadmap](docs/roadmap.md) for
 project status.
@@ -86,6 +88,9 @@ false for empty queries. They use `cmp.Compare` ordering: NaN sorts before
 non-NaN values and compares equal to NaN. `MinBy` preserves the first value on
 equal keys, evaluates its selector once per yielded value, and panics
 immediately on a nil selector.
+`Max` and `MaxBy` use the same ordering and empty behavior; `MaxBy` likewise
+preserves the first value on equal keys and immediately panics on a nil
+selector.
 
 ## Usage Examples
 

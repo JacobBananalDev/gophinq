@@ -8,9 +8,9 @@ The unreleased core query API implements slice-backed query creation,
 filtering, projection, element retrieval, quantifiers, numeric aggregation, and
 materialization. Its current query and terminal operations include `From`,
 `Where`, `Select`, `SelectMany`, `First`, `Last`, `Single`, `ElementAt`,
-`Count`, `Sum`, `SumBy`, `Average`, `AverageBy`, `Min`, `MinBy`, `Any`, `All`,
-`Contains`, and `ToSlice`. Additional query operators and utility APIs remain
-planned.
+`Count`, `Sum`, `SumBy`, `Average`, `AverageBy`, `Min`, `MinBy`, `Max`, `MaxBy`,
+`Any`, `All`, `Contains`, and `ToSlice`. Additional query operators and utility
+APIs remain planned.
 GitHub Issues and Milestones track implementation work; see the
 [roadmap](roadmap.md) for release goals.
 
@@ -63,6 +63,8 @@ operations:
 - `func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error)`
 - `func Min[N cmp.Ordered](q Query[N]) (N, bool)`
 - `func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool)`
+- `func Max[N cmp.Ordered](q Query[N]) (N, bool)`
+- `func (q Query[T]) MaxBy[K cmp.Ordered](selector func(T) K) (T, bool)`
 - `func (q Query[T]) Any() bool`
 - `func (q Query[T]) All(predicate func(T) bool) bool`
 - `func (q Query[T]) Contains(value T, equal func(T, T) bool) bool`
@@ -73,7 +75,7 @@ operates directly on numeric queries; `SumBy` aggregates a numeric selector
 result while retaining its type. `Average` and `AverageBy` convert inputs to
 `float64` and return `ErrNoElements` when no values are yielded. `Min` and
 `MinBy` use `cmp.Ordered` values; the latter returns the source element rather
-than its key.
+than its key. `Max` and `MaxBy` use the same ordering and return behavior.
 
 Internally, `Query[T]` uses the standard-library `iter.Seq[T]` iterator model.
 `From` binds the source without traversing or copying it, and `ToSlice`
@@ -88,7 +90,8 @@ with that behavior, `ToSlice` returns nil when the query yields no elements.
 The zero value of `Query[T]` is also an empty query. `From` begins a query,
 `Where`, `Select`, and `SelectMany` compose lazy queries, and `First`, `Last`,
 `Single`, `ElementAt`, `Count`, `Sum`, `SumBy`, `Average`, `AverageBy`, `Min`,
-`MinBy`, `Any`, `All`, `Contains`, and `ToSlice` are terminal operations.
+`MinBy`, `Max`, `MaxBy`, `Any`, `All`, `Contains`, and `ToSlice` are terminal
+operations.
 `First` returns `(T, bool)`, using the zero value and
 `false` when no element is yielded; the boolean distinguishes an absent element
 from a valid zero-valued element. It signals the iterator to stop after the
@@ -104,12 +107,14 @@ immediately if the selector is nil. `Average` and `AverageBy` accumulate
 values above 2^53 may lose precision, while floating-point accumulation can
 round or overflow according to IEEE 754. `AverageBy` evaluates its selector
 once per yielded value and panics immediately if it is nil. Selectors and
-predicates run on each enumeration. `Min` and `MinBy` return the zero value and
-false for empty queries. They use `cmp.Compare` ordering, which considers NaN
-less than non-NaN and equal to NaN; `MinBy` keeps the first element when keys
-compare equal and evaluates the selector once per yielded value. A nil
-`MinBy` selector panics immediately. `SelectMany` preserves both source and
-inner-slice order; nil and empty inner slices yield no values.
+predicates run on each enumeration. `Min`, `MinBy`, `Max`, and `MaxBy` each
+traverse the sequence once without materializing it and use constant auxiliary
+space. They return the zero value and false for empty queries and use
+`cmp.Compare` ordering, which considers NaN less than non-NaN and equal to NaN.
+The `By` variants return the first element when keys compare equal, evaluate
+their selector once per yielded value, and panic immediately on nil selectors.
+`SelectMany` preserves both source and inner-slice order; nil and empty inner
+slices yield no values.
 
 The element-retrieval API favors idiomatic Go results over C#-style exceptions:
 `First`, `Last`, and `ElementAt` return `(T, bool)`, while `Single` returns

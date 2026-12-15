@@ -114,7 +114,8 @@ func (q Query[T]) AverageBy[N Number](selector func(T) N) (float64, error) {
 }
 
 // Min returns the smallest value yielded by q and true, or the zero value and
-// false if q yields no values. Values are ordered using cmp.Compare, which
+// false if q yields no values. It consumes q once without materializing it and
+// uses constant auxiliary space. Values are ordered using cmp.Compare, which
 // treats NaN as less than non-NaN values and equal to other NaNs.
 func Min[N cmp.Ordered](q Query[N]) (N, bool) {
 	var minimum N
@@ -134,9 +135,11 @@ func Min[N cmp.Ordered](q Query[N]) (N, bool) {
 }
 
 // MinBy returns the first value with the smallest key yielded by selector. It
-// returns the zero value and false if q yields no values. Keys are ordered
-// using cmp.Compare, which treats NaN as less than non-NaN values and equal to
-// other NaNs. A nil selector causes MinBy to panic immediately.
+// returns the zero value and false if q yields no values. It consumes q once
+// without materializing it and uses constant auxiliary space. The selector is
+// evaluated once per yielded value. Keys are ordered using cmp.Compare, which
+// treats NaN as less than non-NaN values and equal to other NaNs. A nil
+// selector causes MinBy to panic immediately.
 func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool) {
 	if selector == nil {
 		panic("gophinq: MinBy called with nil selector")
@@ -159,4 +162,55 @@ func (q Query[T]) MinBy[K cmp.Ordered](selector func(T) K) (T, bool) {
 		return true
 	})
 	return minimum, found
+}
+
+// Max returns the largest value yielded by q and true, or the zero value and
+// false if q yields no values. It consumes q once without materializing it and
+// uses constant auxiliary space. Values are ordered using cmp.Compare, which
+// treats NaN as less than non-NaN values and equal to other NaNs.
+func Max[N cmp.Ordered](q Query[N]) (N, bool) {
+	var maximum N
+	found := false
+	if q.seq == nil {
+		return maximum, false
+	}
+
+	q.seq(func(value N) bool {
+		if !found || cmp.Compare(value, maximum) > 0 {
+			maximum = value
+			found = true
+		}
+		return true
+	})
+	return maximum, found
+}
+
+// MaxBy returns the first value with the largest key yielded by selector. It
+// returns the zero value and false if q yields no values. It consumes q once
+// without materializing it and uses constant auxiliary space. The selector is
+// evaluated once per yielded value. Keys are ordered using cmp.Compare, which
+// treats NaN as less than non-NaN values and equal to other NaNs. A nil
+// selector causes MaxBy to panic immediately.
+func (q Query[T]) MaxBy[K cmp.Ordered](selector func(T) K) (T, bool) {
+	if selector == nil {
+		panic("gophinq: MaxBy called with nil selector")
+	}
+
+	var maximum T
+	var maximumKey K
+	found := false
+	if q.seq == nil {
+		return maximum, false
+	}
+
+	q.seq(func(value T) bool {
+		key := selector(value)
+		if !found || cmp.Compare(key, maximumKey) > 0 {
+			maximum = value
+			maximumKey = key
+			found = true
+		}
+		return true
+	})
+	return maximum, found
 }

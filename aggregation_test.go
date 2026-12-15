@@ -64,6 +64,27 @@ func ExampleQuery_MinBy() {
 	// Output: Ada true
 }
 
+func ExampleMax() {
+	maximum, ok := gophinq.Max(gophinq.From([]int{3, 1, 2}))
+	fmt.Println(maximum, ok)
+	// Output: 3 true
+}
+
+func ExampleQuery_MaxBy() {
+	type item struct {
+		name string
+		rank int
+	}
+
+	maximum, ok := gophinq.From([]item{
+		{name: "Ada", rank: 2},
+		{name: "Grace", rank: 2},
+		{name: "Linus", rank: 1},
+	}).MaxBy(func(value item) int { return value.rank })
+	fmt.Println(maximum.name, ok)
+	// Output: Ada true
+}
+
 func TestCount(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -498,6 +519,119 @@ func TestMinByPanicsImmediatelyOnNilSelector(t *testing.T) {
 	}
 }
 
+func TestMax(t *testing.T) {
+	tests := []struct {
+		name   string
+		query  gophinq.Query[int]
+		want   int
+		wantOK bool
+	}{
+		{name: "nil source"},
+		{name: "empty source", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+		{name: "zero-valued element", query: gophinq.From([]int{0}), wantOK: true},
+		{name: "multiple elements", query: gophinq.From([]int{3, 1, 2}), want: 3, wantOK: true},
+		{name: "duplicate maximum", query: gophinq.From([]int{2, 1, 2}), want: 2, wantOK: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, gotOK := gophinq.Max(tt.query)
+			if got != tt.want || gotOK != tt.wantOK {
+				t.Errorf("Max() = (%d, %t), want (%d, %t)", got, gotOK, tt.want, tt.wantOK)
+			}
+		})
+	}
+
+	if got, ok := gophinq.Max(gophinq.From([]string{"z", "a", "m"})); got != "z" || !ok {
+		t.Errorf("Max() for strings = (%q, %t), want (%q, true)", got, ok, "z")
+	}
+}
+
+func TestMaxUsesCmpNaNOrdering(t *testing.T) {
+	got, ok := gophinq.Max(gophinq.From([]float64{1, math.NaN(), 2}))
+	if !ok || got != 2 {
+		t.Errorf("Max() with NaN = (%v, %t), want (2, true)", got, ok)
+	}
+
+	got, ok = gophinq.Max(gophinq.From([]float64{math.NaN(), math.NaN()}))
+	if !ok || !math.IsNaN(got) {
+		t.Errorf("Max() with only NaNs = (%v, %t), want (NaN, true)", got, ok)
+	}
+}
+
+func TestMaxByReturnsFirstMaximumAndCallsSelectorOncePerElement(t *testing.T) {
+	type item struct {
+		name string
+		rank int
+	}
+
+	source := []item{
+		{name: "first", rank: 2},
+		{name: "second", rank: 2},
+		{name: "third", rank: 1},
+	}
+	original := slices.Clone(source)
+	calls := 0
+	query := gophinq.From(source)
+	selector := func(value item) int {
+		calls++
+		return value.rank
+	}
+
+	for range 2 {
+		got, ok := query.MaxBy(selector)
+		if !ok || got.name != "first" {
+			t.Errorf("MaxBy() = (%q, %t), want (%q, true)", got.name, ok, "first")
+		}
+	}
+	if calls != 2*len(source) {
+		t.Errorf("selector called %d times, want %d", calls, 2*len(source))
+	}
+	if !slices.Equal(source, original) {
+		t.Errorf("source after MaxBy() = %v, want unchanged %v", source, original)
+	}
+}
+
+func TestMaxByUsesCmpNaNOrdering(t *testing.T) {
+	type item struct {
+		name string
+		key  float64
+	}
+	query := gophinq.From([]item{
+		{name: "nan", key: math.NaN()},
+		{name: "number", key: 1},
+		{name: "larger number", key: 2},
+	})
+
+	got, ok := query.MaxBy(func(value item) float64 { return value.key })
+	if !ok || got.name != "larger number" {
+		t.Errorf("MaxBy() with NaN key = (%q, %t), want (larger number, true)", got.name, ok)
+	}
+}
+
+func TestMaxByPanicsImmediatelyOnNilSelector(t *testing.T) {
+	tests := []struct {
+		name  string
+		query gophinq.Query[int]
+	}{
+		{name: "nonempty", query: gophinq.From([]int{1})},
+		{name: "empty", query: gophinq.From([]int{})},
+		{name: "zero-value query"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("MaxBy(nil) did not panic")
+				}
+			}()
+			tt.query.MaxBy[int](nil)
+		})
+	}
+}
+
 var countBenchmarkResult int
 
 func BenchmarkCount(b *testing.B) {
@@ -583,5 +717,36 @@ func BenchmarkMinBy(b *testing.B) {
 
 	for b.Loop() {
 		minByBenchmarkResult, _ = query.MinBy(selector)
+	}
+}
+
+var maxBenchmarkResult int
+
+func BenchmarkMax(b *testing.B) {
+	source := make([]int, 1024)
+	for i := range source {
+		source[i] = i
+	}
+	query := gophinq.From(source)
+	b.ReportAllocs()
+
+	for b.Loop() {
+		maxBenchmarkResult, _ = gophinq.Max(query)
+	}
+}
+
+var maxByBenchmarkResult int
+
+func BenchmarkMaxBy(b *testing.B) {
+	source := make([]int, 1024)
+	for i := range source {
+		source[i] = i
+	}
+	query := gophinq.From(source)
+	selector := func(value int) int { return value }
+	b.ReportAllocs()
+
+	for b.Loop() {
+		maxByBenchmarkResult, _ = query.MaxBy(selector)
 	}
 }
